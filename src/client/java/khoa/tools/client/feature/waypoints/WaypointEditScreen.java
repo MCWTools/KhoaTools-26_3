@@ -10,14 +10,19 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
+import khoa.tools.client.feature.KhoaFeature;
+
 /**
  * Create / edit one waypoint (same layout for both). Mode Single = one block; Mode Area = any number of boxes and blocks drawn in the area editor
  * ({@link AreaEditSession}: the screen hides, you walk around holding right click). Create starts on the block you aimed at (or stand on)
- * with the colour of that block; the colour can be changed with R/G/B sliders, a hex code or the 16 Xaero colours.
+ * with a random colour that fits its biome and differs from the existing waypoints; the colour can be changed with R/G/B sliders, a hex code,
+ * the 16 Xaero colours or taken from the block. On Create the name box has the focus (Enter creates); Tab in it completes player names.
  */
 final class WaypointEditScreen extends Screen {
 	private static final int BAR_H = 20;
@@ -44,6 +49,13 @@ final class WaypointEditScreen extends Screen {
 	private boolean syncing;
 	private boolean dropdownOpen;
 	private int drag = -1;
+	private Button cancelButton;
+	/** Hotkey that opened the screen: its typed character must not end up in the name box. */
+	private int heldKey = -1;
+	/** Tab completion: the names that matched, which one is in the box, and whether nothing matched. */
+	private List<String> matches = List.of();
+	private int matchIndex;
+	private boolean noMatch;
 
 	private int left;
 	private int right;
@@ -71,8 +83,13 @@ final class WaypointEditScreen extends Screen {
 			px = start.getX();
 			py = start.getY();
 			pz = start.getZ();
-			rgb = WaypointsFeature.autoColor(mc, start);
+			rgb = WaypointColors.pick(mc, start);
 		}
+	}
+
+	WaypointEditScreen openedByKey(int key) {
+		heldKey = key;
+		return this;
 	}
 
 	private boolean isDeath() {
@@ -98,7 +115,10 @@ final class WaypointEditScreen extends Screen {
 			nameBox.setEditable(false);
 		} else {
 			nameBox.setValue(name);
-			nameBox.setResponder(v -> name = v);
+			nameBox.setResponder(v -> {
+				name = v;
+				noMatch = false;
+			});
 		}
 		this.addRenderableWidget(nameBox);
 
@@ -142,8 +162,11 @@ final class WaypointEditScreen extends Screen {
 		int half = (leftW + 16 + rightW - 4) / 2;
 		this.addRenderableWidget(Button.builder(Component.literal(editing == null ? "Create" : "Save"), b -> confirm())
 			.bounds(left, top + 176, half, BAR_H).build());
-		this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> onClose())
+		cancelButton = this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> onClose())
 			.bounds(left + half + 4, top + 176, leftW + 16 + rightW - half - 4, BAR_H).build());
+		if (editing == null) {
+			this.setInitialFocus(nameBox);
+		}
 	}
 
 	/** X Y Z boxes of the single position. */
@@ -280,7 +303,53 @@ final class WaypointEditScreen extends Screen {
 		} else {
 			WaypointStore.saveNow();
 		}
+		if (editing == null && parent == null) {
+			KhoaFeature.say(mc, "Waypoints: saved '" + w.name + "' at " + w.x + " " + w.y + " " + w.z);
+		}
 		onClose();
+	}
+
+	// ------------------------------------------------------------------ keyboard
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		boolean enter = event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER;
+		// Enter creates wherever the focus is (a clicked button keeps it); only a focused Cancel keeps its own meaning
+		if (enter && editing == null && this.getFocused() != cancelButton) {
+			confirm();
+			return true;
+		}
+		boolean shift = (event.modifiers() & InputConstants.MOD_SHIFT) != 0;
+		if (event.key() == InputConstants.KEY_TAB && !shift && this.getFocused() == nameBox && !isDeath() && !name.isBlank()) {
+			completeName();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (heldKey != -1) {
+			if (InputConstants.isKeyDown(heldKey)) {
+				return true;
+			}
+			heldKey = -1;
+		}
+		return super.charTyped(event);
+	}
+
+	/** Puts the closest player name into the name box; Tab again goes to the next match. */
+	private void completeName() {
+		if (!matches.isEmpty() && name.equals(matches.get(matchIndex))) {
+			matchIndex = (matchIndex + 1) % matches.size();
+		} else {
+			matches = PlayerNames.complete(this.minecraft, name);
+			matchIndex = 0;
+		}
+		noMatch = matches.isEmpty();
+		if (!noMatch) {
+			nameBox.setValue(matches.get(matchIndex));
+		}
 	}
 
 	private String cleanName() {
@@ -418,6 +487,10 @@ final class WaypointEditScreen extends Screen {
 		g.text(this.font, "Name", left, top + 19, 0xFFAAAAAA);
 		if (isDeath()) {
 			g.text(this.font, "Death point: skull icon, name is automatic", left + 36, top + 19, 0xFF777777);
+		} else {
+			String hint = noMatch ? "No player name like this"
+				: matches.size() > 1 && name.equals(matches.get(matchIndex)) ? "Tab: next (" + (matchIndex + 1) + "/" + matches.size() + ")" : "Tab: player name";
+			g.text(this.font, hint, left + 36, top + 19, 0xFF777777);
 		}
 		g.text(this.font, "Mode", left, top + 57, 0xFFAAAAAA);
 		if (area) {

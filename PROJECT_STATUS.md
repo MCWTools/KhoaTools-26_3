@@ -251,3 +251,10 @@
 - `LightPlanner`: row weighting local search added (full plan up to 5 s); big areas try an evenly spread part of the candidates.
 - Verified: `gradlew runClient -Plighttest --offline` 62/62. Dumped instances solved with scipy `milp`: planner count equals the proven minimum in every proven case (3, 7, 10, 15, 28, 9); in the unproven ones it was below the solver's best at its time limit (37/42, 202/214, 32/39, 66/70).
 - NOT verified: natural terrain / real base (dev world is flat), distance 8, Modrinth profile. Plans repaired after walking or a wrong torch keep old spots and can exceed the minimum.
+
+## Waypoints: quick create, biome colours, Tab player names (2026-11-30)
+
+- "Quick waypoint key" now opens Create waypoint (name box focused) instead of saving at once. Create always focuses the name box; Enter creates (unless Cancel has the focus).
+- `WaypointColors`: a new waypoint gets a random shade of its biome that differs (OKLab >= 0.085) from existing non-death waypoints; all taken or unknown biome -> random distinct colour. "Block colour" button unchanged.
+- Tab in the name box completes the closest online player name (Tab again = next). New setting "Use saved player name (Auto write name)" (default off): scan every 5 s into `khoatools/playernames/<host>_<port>.json` (multiplayer only) and complete from online + saved.
+- Verified: temporary in-game self test 17/17 (`runClient`, singleplayer), then removed; `gradlew build`. NOT verified: a real multiplayer server (file written from a live tab list), physical hotkey press (the typed-character suppression).

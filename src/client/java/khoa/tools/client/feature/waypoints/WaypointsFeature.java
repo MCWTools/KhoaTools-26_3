@@ -42,6 +42,10 @@ public final class WaypointsFeature implements KhoaFeature {
 	/** The block you were aiming at when the GUI was requested (used by the Create screen). */
 	static BlockPos aimed;
 	private static boolean openNext;
+	/** Quick waypoint key pressed: open the Create screen on the next tick. */
+	private static boolean quickNext;
+	/** The key that was pressed for it (-1 = none). */
+	private static int quickKey = -1;
 	private static boolean wasDead;
 	private static int saveTimer;
 
@@ -58,6 +62,8 @@ public final class WaypointsFeature implements KhoaFeature {
 	@Override
 	public String description() {
 		return "Click the card to open the waypoint manager: single-block or area waypoints, groups, colours, sorting, multi-select and Xaero import (Shift+click Import Xaero to pick other servers / worlds). "
+			+ ""
+			+ "The Quick waypoint key opens Create with the name box ready (Enter = create, Tab = complete a player name); new waypoints get a random colour that fits the biome. "
 			+ "Waypoints get a highlighted block and a board arrow; look at one to zoom it and see the distance. Deaths are saved automatically with an item despawn timer. "
 			+ "Files: .minecraft/khoatools/waypoints/<server or world>/Waypoints.json + Groups.json (+ backup folder).";
 	}
@@ -79,7 +85,8 @@ public final class WaypointsFeature implements KhoaFeature {
 			Setting.slider("death_max", "Death waypoints kept", "How many death points are kept; the oldest are deleted.", 1, 20, () -> KhoaConfig.getInt(ID, "death_max", 5), v -> KhoaConfig.put(ID, "death_max", v)),
 			Setting.slider("timer_range", "Despawn timer range (blocks)", "Dropped items only age while their chunk is ticking, so the 5 minute countdown only runs while you are this close (horizontally).", 32, 320, () -> KhoaConfig.getInt(ID, "timer_range", 128), v -> KhoaConfig.put(ID, "timer_range", v)),
 			KhoaKeybinds.setting(ID, "open_key", "Open manager key", "Opens the waypoint list.", () -> activate(Minecraft.getInstance())),
-			KhoaKeybinds.setting(ID, "quick_key", "Quick waypoint key", "Creates a waypoint on the block you aim at (or stand on) with an automatic colour.", () -> quick(Minecraft.getInstance())));
+			KhoaKeybinds.setting(ID, "quick_key", "Quick waypoint key", "Opens Create waypoint for the block you aim at (or stand on) with a random biome colour and the name box ready: type, press Enter.", () -> quick(Minecraft.getInstance())),
+			Setting.bool(PlayerNames.SETTING, "Use saved player name (Auto write name)", "Every few seconds, write new names of the online player list into an all-time file of this server (.minecraft/khoatools/playernames/<ip>_<port>.json). Tab in the name box then completes from the online players and the saved ones.", PlayerNames::useSaved, v -> KhoaConfig.put(ID, PlayerNames.SETTING, v)));
 	}
 
 	static boolean show() {
@@ -150,21 +157,9 @@ public final class WaypointsFeature implements KhoaFeature {
 		if (mc.level == null || mc.player == null) {
 			return;
 		}
-		BlockPos pos = aimedBlock(mc);
-		if (pos == null) {
-			pos = standingBlock(mc);
-		}
-		Waypoint w = new Waypoint();
-		w.name = "Waypoint " + (WaypointStore.current(mc).size() + 1);
-		w.x = pos.getX();
-		w.y = pos.getY();
-		w.z = pos.getZ();
-		w.dim = dimension(mc);
-		w.rgb = autoColor(mc, pos);
-		w.created = System.currentTimeMillis();
-		w.modified = w.created;
-		WaypointStore.add(mc, w);
-		KhoaFeature.say(mc, "Waypoints: saved '" + w.name + "' at " + w.x + " " + w.y + " " + w.z);
+		aimed = aimedBlock(mc);
+		quickKey = KhoaConfig.getInt(ID, "quick_key", KhoaKeybinds.NONE);
+		quickNext = true;
 	}
 
 	/** Called by the mixin on a right click: swallowed while the area editor is open (nothing is placed or used). */
@@ -187,10 +182,17 @@ public final class WaypointsFeature implements KhoaFeature {
 				mc.gui.setScreen(new WaypointScreen(current instanceof ChatScreen ? null : current));
 			}
 		}
+		if (quickNext) {
+			quickNext = false;
+			if (mc.level != null && mc.player != null && mc.gui.screen() == null) {
+				mc.gui.setScreen(new WaypointEditScreen(null, null).openedByKey(quickKey));
+			}
+		}
 		if (mc.level == null || mc.player == null) {
 			wasDead = false;
 			return;
 		}
+		PlayerNames.tick(mc);
 		AreaEditSession.tick(mc);
 		boolean dead = mc.player.isDeadOrDying();
 		if (dead && !wasDead && KhoaConfig.getBool(ID, "death", true)) {
