@@ -258,3 +258,8 @@
 - `WaypointColors`: a new waypoint gets a random shade of its biome that differs (OKLab >= 0.085) from existing non-death waypoints; all taken or unknown biome -> random distinct colour. "Block colour" button unchanged.
 - Tab in the name box completes the closest online player name (Tab again = next). New setting "Use saved player name (Auto write name)" (default off): scan every 5 s into `khoatools/playernames/<host>_<port>.json` (multiplayer only) and complete from online + saved.
 - Verified: temporary in-game self test 17/17 (`runClient`, singleplayer), then removed; `gradlew build`. NOT verified: a real multiplayer server (file written from a live tab list), physical hotkey press (the typed-character suppression).
+
+## Auto Respawn (2026-11-30)
+
+- New card `autorespawn` (`feature/autorespawn`): saved on/off; "Delay (seconds)" (default 0.5) plus "Random delay (seconds)" (default 1.0, random extra 0..value per death); at least 1 tick; retries every 40 ticks; off in hardcore.
+- Verified: temporary in-game self test (delay 0 = 2 dead ticks, 2 s = 41, 1 s + random 2 s = 27 / 52 / 55, off = stays on the death screen), then removed; `gradlew build`. NOT verified: multiplayer server, hardcore world.

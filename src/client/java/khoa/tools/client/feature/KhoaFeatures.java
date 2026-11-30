@@ -70,6 +70,7 @@ public final class KhoaFeatures {
 		new SkyChangerFeature(),
 		new AutoClickerFeature(),
 		new AutoReconnectFeature(),
+		new khoa.tools.client.feature.autorespawn.AutoRespawnFeature(),
 		new AfkModeFeature(),
 		new AfkAlertFeature(),
 		new FullbrightFeature(),
