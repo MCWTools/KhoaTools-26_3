@@ -63,7 +63,11 @@
 		"FakePlayerPacketMixin",
 		"SchematicGuardMixin",
 		"BiggerHitboxMixin",
-		"PwSuggestionsMixin"
+		"PwSuggestionsMixin",
+		"ItemStackRenderStateAccessor",
+		"ItemLayerRenderStateAccessor",
+		"ItemEntityRendererMixin",
+		"EntityRendererShadowMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

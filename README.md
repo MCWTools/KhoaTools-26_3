@@ -51,6 +51,10 @@ On every join (including after a server transfer) the real `ip:port` you are con
 - `logoutghost [status|clear|fade <ticks>|opacity <percent>]` (ex logout-ghost, settings in `config/logout-ghost.json`)
 - `sky` opens the SkyChanger GUI, PNGs in `.minecraft/skyboxes` (ex skychanger, settings in `config/skychanger.json`)
 
+### `/khoatoolsclient optimizefps`
+Toggle. `optimizefps entity <num>` limits drawn entities and `optimizefps item <num>` limits drawn dropped items (two separate limits, `-1` = no limit, `0` = hide all).
+Config options that make dropped items cheaper without a limit: Hide Stacked Duplicates, Single Item Model, 2D Dropped Items, No Item Shadows. All of them only change what is drawn on your client.
+
 ### `/khoatoolsclient fakeplayer [list]`
 Client-only players. Card click creates one at your position and opens its editor (name, skin, slim, pose, hands, armor, effects; item syntax like `netherite_chestplate[enchantments={sharpness:5}]`, wrong syntax turns red). `Give TP item` hands you a client-only stick named after that fake player: walk somewhere, crouch/punch/walk/jump/look, right click with it and the fake player is frozen exactly there. Saved in `config/khoatools-fakeplayers.json` per server + dimension.
 

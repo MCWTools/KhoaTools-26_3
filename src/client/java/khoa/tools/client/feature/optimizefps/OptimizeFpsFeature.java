@@ -44,6 +44,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -91,7 +92,7 @@ public class OptimizeFpsFeature implements KhoaFeature {
 
 	@Override
 	public String description() {
-		return "Use if youre near a lot of block that has animation , particle , entity.";
+		return "Use if youre near a lot of block that has animation , particle , entity , dropped item.";
 	}
 
 	/** Block animation level 0-3 (3 = keep everything). */
@@ -104,7 +105,11 @@ public class OptimizeFpsFeature implements KhoaFeature {
 		return active ? KhoaConfig.getInt("optimizefps", "particle", 3) : 3;
 	}
 
-	/** -1 = no limit, 0 = hide all non-player entities, N = show N nearest. */
+	static boolean enabled() {
+		return active;
+	}
+
+	/** -1 = no limit, 0 = hide all entities except players and dropped items, N = show N nearest. */
 	public static int entityLimit() {
 		return active ? KhoaConfig.getInt("optimizefps", "entity", -1) : -1;
 	}
@@ -118,9 +123,24 @@ public class OptimizeFpsFeature implements KhoaFeature {
 			Setting.slider("particle", "Particle",
 				"3 = keep all particles. 2 = half the particles. 1 = lower particle render distance. 0 = no particles.",
 				0, 3, () -> KhoaConfig.getInt(id(), "particle", 3), v -> KhoaConfig.put(id(), "particle", v)),
-			Setting.integer("entity", "Entity",
-				"Only render this many entities, nearest first (players always shown). -1 = no limit, 0 = hide all other entities.",
+			Setting.integer("entity", "Entity Limit",
+				"Only render this many entities, nearest first (players always shown, dropped items have their own limit). -1 = no limit, 0 = hide all other entities.",
 				-1, 99999, () -> KhoaConfig.getInt(id(), "entity", -1), v -> KhoaConfig.put(id(), "entity", v)),
+			Setting.integer("item", "Item Limit",
+				"Only render this many dropped items, nearest first. -1 = no limit, 0 = hide all dropped items. Items are only hidden, you can still pick them up.",
+				-1, 99999, () -> KhoaConfig.getInt(id(), "item", -1), v -> KhoaConfig.put(id(), "item", v)),
+			Setting.bool("item_hide_duplicates", "Hide Stacked Duplicates",
+				"Identical dropped items lying in the same half block are drawn only once. Not a limit: every different item and every other spot stays visible.",
+				() -> KhoaConfig.getBool(id(), "item_hide_duplicates", false), v -> KhoaConfig.put(id(), "item_hide_duplicates", v)),
+			Setting.bool("item_single", "Single Item Model",
+				"A dropped stack is drawn as one model instead of up to 5 overlapping copies.",
+				() -> KhoaConfig.getBool(id(), "item_single", false), v -> KhoaConfig.put(id(), "item_single", v)),
+			Setting.bool("item_flat", "2D Dropped Items",
+				"Flat dropped items (ingots, tools, food, ...) keep only their front and back picture, without the pixel thick edges. Blocks look as usual.",
+				() -> KhoaConfig.getBool(id(), "item_flat", false), v -> KhoaConfig.put(id(), "item_flat", v)),
+			Setting.bool("item_no_shadow", "No Item Shadows",
+				"No shadow is drawn under dropped items.",
+				() -> KhoaConfig.getBool(id(), "item_no_shadow", false), v -> KhoaConfig.put(id(), "item_no_shadow", v)),
 			Setting.bool("optimized_spawner", "Optimized Spawner",
 				"Hides the model and the particles of spawners you can't see: farther than Spinning Model Range from the camera (freecam included), or behind a solid block / another spawner. Cage faces between touching spawners are skipped, and a spawner fully enclosed by solid blocks / spawners is drawn as a dark grey solid block.",
 				() -> KhoaConfig.getBool(id(), "optimized_spawner", false), v -> {
@@ -159,8 +179,8 @@ public class OptimizeFpsFeature implements KhoaFeature {
 	@Override
 	public void onInit() {
 		ClientTickEvents.END_CLIENT_TICK.register(OptimizeFpsFeature::recompute);
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { EGGS.clear(); VISIBLE.clear(); VISIBLE_AT.clear(); });
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { EGGS.clear(); VISIBLE.clear(); VISIBLE_AT.clear(); });
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { EGGS.clear(); VISIBLE.clear(); VISIBLE_AT.clear(); ItemOptimizer.clear(); });
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { EGGS.clear(); VISIBLE.clear(); VISIBLE_AT.clear(); ItemOptimizer.clear(); });
 	}
 
 	@Override
@@ -182,6 +202,11 @@ public class OptimizeFpsFeature implements KhoaFeature {
 				KhoaConfig.put(id(), "entity", IntegerArgumentType.getInteger(c, "num"));
 				recompute(c.getSource().getClient());
 				return 1;
+			})))
+			.then(ClientCommands.literal("item").then(ClientCommands.argument("num", IntegerArgumentType.integer(-1, 99999)).executes(c -> {
+				KhoaConfig.put(id(), "item", IntegerArgumentType.getInteger(c, "num"));
+				recompute(c.getSource().getClient());
+				return 1;
 			}))));
 	}
 
@@ -191,13 +216,14 @@ public class OptimizeFpsFeature implements KhoaFeature {
 			pruneCache();
 		}
 		ALLOWED.clear();
+		ItemOptimizer.recompute(mc);
 		int limit = entityLimit();
 		LocalPlayer self = mc.player;
 		if (limit <= 0 || mc.level == null || self == null) return;
 
 		List<Entity> list = new ArrayList<>();
 		for (Entity e : mc.level.entitiesForRendering()) {
-			if (!(e instanceof Player)) list.add(e);
+			if (!(e instanceof Player) && !(e instanceof ItemEntity)) list.add(e);
 		}
 		if (list.size() > limit) {
 			list.sort((a, b) -> Double.compare(a.distanceToSqr(self), b.distanceToSqr(self)));
@@ -209,6 +235,7 @@ public class OptimizeFpsFeature implements KhoaFeature {
 
 	/** Called from EntityRenderDispatcherMixin. */
 	public static boolean isEntityHidden(Entity e) {
+		if (e instanceof ItemEntity item) return ItemOptimizer.isHidden(item);
 		int limit = entityLimit();
 		if (limit < 0 || e instanceof Player) return false;
 		LocalPlayer self = Minecraft.getInstance().player;

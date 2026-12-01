@@ -263,3 +263,11 @@
 
 - New card `autorespawn` (`feature/autorespawn`): saved on/off; "Delay (seconds)" (default 0.5) plus "Random delay (seconds)" (default 1.0, random extra 0..value per death); at least 1 tick; retries every 40 ticks; off in hardcore.
 - Verified: temporary in-game self test (delay 0 = 2 dead ticks, 2 s = 41, 1 s + random 2 s = 27 / 52 / 55, off = stays on the death screen), then removed; `gradlew build`. NOT verified: multiplayer server, hardcore world.
+
+## Optimize FPS: item limit and dropped item options (2026-12-01)
+
+- "Entity Limit" no longer counts or hides dropped items; new separate "Item Limit" (`optimizefps item <num>`, -1 = none). Anyone who used the entity limit to hide items has to set the item limit.
+- New off-by-default options (render only): Hide Stacked Duplicates (same item + components in one half block drawn once), Single Item Model, 2D Dropped Items (flat models keep front/back quads only), No Item Shadows. Code: `ItemOptimizer`, mixins `ItemEntityRendererMixin`, `EntityRendererShadowMixin`, two item render state accessors.
+- Verified: `gradlew build --offline`; temporary in-game self test (then removed): limits independent, duplicates 45 piles -> 5 kinds, single model, no shadow, flat sword 82 -> 2 quads, stone unchanged, feature off restores.
+- Benchmark (dev client without Sodium, 1000 items in 100 piles, `/tick freeze`, one run): vanilla 72-75 fps, single 132, flat 173, no shadow 69 (no gain), duplicates 331, all 568.
+- NOT verified: Modrinth profile with Sodium / other mods, config screen clicks, real server. Tick cost of many items (server and client) is not reduced.
