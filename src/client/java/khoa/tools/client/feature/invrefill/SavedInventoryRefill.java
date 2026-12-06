@@ -313,6 +313,7 @@ public final class SavedInventoryRefill {
 		}
 		int busy = 0;
 		int sent = 0;
+		boolean[] needed = new boolean[SLOT_COUNT];
 		for (int slot = 0; slot < SLOT_COUNT; slot++) {
 			Want want = layout[slot];
 			if (want == null) {
@@ -338,9 +339,9 @@ public final class SavedInventoryRefill {
 				target = slot; // ran out completely: back into its saved slot (never over another item)
 			}
 			if (target < 0) {
-				attempts[slot] = 0;
 				continue;
 			}
+			needed[target] = true;
 			busy++;
 			if (tickCounter - sentAt[target] < RETRY_TICKS || sent >= MAX_COMMANDS_PER_TICK) {
 				continue;
@@ -354,6 +355,14 @@ public final class SavedInventoryRefill {
 			sentAt[target] = tickCounter;
 			sent++;
 			mc.getConnection().sendCommand("item replace entity @s " + slotName(target) + " with " + want.spec() + " " + want.stack().getCount());
+		}
+		// A slot that needs no fix any more was refilled: forget its failed attempts. This is done per slot that was actually
+		// targeted (the holder), not per saved slot, otherwise an item held in another slot counted every successful refill as a failure
+		// and the run was stopped with a false "operator permission needed".
+		for (int i = 0; i < SLOT_COUNT; i++) {
+			if (!needed[i]) {
+				attempts[i] = 0;
+			}
 		}
 		return busy;
 	}

@@ -19,7 +19,7 @@ import khoa.tools.client.feature.KhoaFeature;
 import khoa.tools.client.feature.KhoaFeatures;
 
 /**
- * The hidden "cheat" switch (/khoagui cheat true|false, saved in config/khoatools.json -> general.cheat, default true).
+ * The hidden "cheat" switch (/khoagui cheat true|false, saved in config/khoatools.json -> general.cheat, default false).
  * While it is false, every feature that {@link KhoaFeature#isIllegal()} is hidden from the GUI and from the /khoatoolsclient
  * suggestions, cannot be run (command, keybind, restore on start) and is switched off. The saved settings, keybinds and
  * command binds of those features stay in the config, so turning cheat back on restores everything.
@@ -30,10 +30,11 @@ public final class KhoaCheat {
 
 	/** Ids of the features that give an unfair advantage on multiplayer servers (ESP, finders, world download, air placing...). */
 	public static final Set<String> ILLEGAL_IDS = Set.of(
-		"blockfinder", "spawnerfinder", "mobfinder",
+		"blockfinder", "spawnerfinder", "mobfinder", "oregen",
 		"downloadchunk", "loaddownloadedchunk",
 		"airplace", "ghostitem",
-		"visiblebarrier", "camera", "autofish", "autodrop", "autoeat");
+		"visiblebarrier", "camera", "autofish", "autodrop", "autoeat",
+		"seedcracker", "freecam", "biggerhitbox", "movementrecorder");
 
 	private static volatile Boolean enabled;
 
@@ -43,7 +44,7 @@ public final class KhoaCheat {
 	public static boolean enabled() {
 		Boolean value = enabled;
 		if (value == null) {
-			value = KhoaConfig.getBool(SECTION, KEY, true);
+			value = KhoaConfig.getBool(SECTION, KEY, false);
 			enabled = value;
 		}
 		return value;

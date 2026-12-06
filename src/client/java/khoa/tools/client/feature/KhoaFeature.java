@@ -79,9 +79,9 @@ public interface KhoaFeature {
 		}));
 	}
 
-	/** Chat message to the player (ignored when not in a world). */
+	/** Chat message to the player (ignored when not in a world or when Setting > "Send chat message about feature" is off). */
 	static void say(Minecraft mc, String text) {
-		if (mc.player != null) {
+		if (mc.player != null && khoa.tools.client.feature.setting.SettingFeature.chatMessages()) {
 			mc.player.sendSystemMessage(Component.literal(text));
 		}
 	}

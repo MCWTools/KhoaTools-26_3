@@ -38,6 +38,9 @@ public class KhoaToolsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		KhoaConfig.load();
+		khoa.tools.client.controls.ControlsSelfTest.init();
+		khoa.tools.client.feature.waypoints.ListSelfTest.init();
+		khoa.tools.client.feature.movementrecorder.MovementSelfTest.init();
 		openGuiKey = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(new net.minecraft.client.KeyMapping("key.khoatools.open_gui",
 			com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(), khoa.tools.client.util.KeyCategory.get()));
 		KhoaFeatureRegistry registry = new KhoaFeatureRegistry();
@@ -93,6 +96,7 @@ public class KhoaToolsClient implements ClientModInitializer {
 
 		khoa.tools.client.feature.invrefill.SavedInventoryRefill.init();
 		khoa.tools.client.feature.bettersummon.BetterSummonCommand.init();
+		khoa.tools.client.config.KhoaCategories.init();
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
 			// /khoatoolsclient = same GUI, plus one subcommand per feature (the old way, still works).
@@ -105,6 +109,7 @@ public class KhoaToolsClient implements ClientModInitializer {
 				registerGated(root, feature, context);
 			}
 			root.then(khoa.tools.client.feature.wurst.WurstEnable.command());
+			root.then(khoa.tools.client.config.KhoaCategories.command());
 			dispatcher.register(root);
 
 			// /khoagui = opens the GUI, no arguments. (/khoatools is the server-side, op-only command and has no GUI.)

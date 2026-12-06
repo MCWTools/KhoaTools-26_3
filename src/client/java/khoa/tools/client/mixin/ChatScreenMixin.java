@@ -27,7 +27,6 @@ import khoa.tools.client.chat.ChatLineFinder;
 import khoa.tools.client.chat.ChatMessageEdit;
 import khoa.tools.client.chat.RawChatText;
 import khoa.tools.client.feature.betterchat.BetterChatConfig;
-import khoa.tools.client.feature.chattranslator.ChatTranslatorFeature;
 
 @Mixin(ChatScreen.class)
 public abstract class ChatScreenMixin {
@@ -121,10 +120,6 @@ public abstract class ChatScreenMixin {
 
 	@Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true)
 	private void khoatools$copyClickedCoordinate(Style style, boolean insert, CallbackInfoReturnable<Boolean> cir) {
-		if (insert && ChatTranslatorFeature.isToken(style.getInsertion())) {
-			cir.setReturnValue(true); // hidden hover-translate marker: never paste it into the chat box
-			return;
-		}
 		if (insert || !(style.getClickEvent() instanceof ClickEvent.CopyToClipboard copy)
 			|| !ChatCoordinates.isCoordinate(copy.value())) {
 			return;

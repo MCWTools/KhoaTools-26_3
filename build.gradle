@@ -29,6 +29,42 @@ loom {
 			}
 		}
 	}
+	// ./gradlew runClient -Pseedtest : runs the Seed Cracker self test (SeedCrackerSelfTest), log in run/config/khoatools-seedtest.log
+	if (project.hasProperty('seedtest')) {
+		runs {
+			client {
+				vmArg "-Dkhoatools.seedtest=true"
+				programArgs "--quickPlaySingleplayer", "New World"
+			}
+		}
+	}
+	// ./gradlew runClient -Pcontrolstest : runs the Controls self test (ControlsSelfTest), log in run/config/khoatools-controlstest.log
+	if (project.hasProperty('controlstest')) {
+		runs {
+			client {
+				vmArg "-Dkhoatools.controlstest=true"
+				programArgs "--quickPlaySingleplayer", "New World"
+			}
+		}
+	}
+	// ./gradlew runClient -Plisttest : runs the category / sorted list / Delete waypoint key self test (ListSelfTest), log in run/config/khoatools-listtest.log
+	if (project.hasProperty('listtest')) {
+		runs {
+			client {
+				vmArg "-Dkhoatools.listtest=true"
+				programArgs "--quickPlaySingleplayer", "New World"
+			}
+		}
+	}
+	// ./gradlew runClient -Pmovetest : runs the Movement Recorder self test (MovementSelfTest), log in run/config/khoatools-movetest.log
+	if (project.hasProperty('movetest')) {
+		runs {
+			client {
+				vmArg "-Dkhoatools.movetest=true"
+				programArgs "--quickPlaySingleplayer", "New World"
+			}
+		}
+	}
 	// ./gradlew runClient -Pfreecamtest : same, runs the Freecam self test (FreecamSelfTest)
 	if (project.hasProperty('freecamtest')) {
 		runs {
@@ -44,6 +80,15 @@ loom {
 			client {
 				vmArg "-Dkhoatools.pickertest=true"
 				programArgs "--quickPlaySingleplayer", "New World"
+			}
+		}
+	}
+	// ./gradlew runClient -Poretest : same, replays ore generation with the dev world's seed and compares it with the real blocks (OreGenSelfTest)
+	if (project.hasProperty('oretest')) {
+		runs {
+			client {
+				vmArg "-Dkhoatools.oregentest=true"
+				programArgs "--quickPlaySingleplayer", "Ore World"
 			}
 		}
 	}

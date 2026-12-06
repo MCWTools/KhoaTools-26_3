@@ -52,6 +52,12 @@ public final class AutoReconnectFeature implements KhoaFeature {
 		return on;
 	}
 
+	/** Saved in config/khoatools.json: it used to switch itself off on every game start. */
+	@Override
+	public boolean persistEnabled() {
+		return true;
+	}
+
 	@Override
 	public void activate(Minecraft mc) {
 		on = !on;

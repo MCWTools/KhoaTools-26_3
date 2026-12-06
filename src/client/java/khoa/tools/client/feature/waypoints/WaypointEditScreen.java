@@ -33,6 +33,8 @@ final class WaypointEditScreen extends Screen {
 
 	private final Screen parent;
 	private final Waypoint editing;
+	/** Dimension id for a new waypoint made from outside (Seed Map); null = the dimension you are in. */
+	private final String dimensionOverride;
 
 	private String name = "";
 	private boolean area;
@@ -64,9 +66,18 @@ final class WaypointEditScreen extends Screen {
 	private int top;
 
 	WaypointEditScreen(Screen parent, Waypoint editing) {
+		this(parent, editing, null, null);
+	}
+
+	/**
+	 * {@code startAt} (Create only) replaces the aimed / standing block as the starting position, and {@code dimension} (a dimension id such as
+	 * minecraft:the_nether) replaces the current dimension: used by the Seed Map mod, which creates waypoints at structures far away.
+	 */
+	WaypointEditScreen(Screen parent, Waypoint editing, BlockPos startAt, String dimension) {
 		super(Component.literal(editing == null ? "Create waypoint" : "Edit waypoint"));
 		this.parent = parent;
 		this.editing = editing;
+		this.dimensionOverride = dimension;
 		Minecraft mc = Minecraft.getInstance();
 		if (editing != null) {
 			name = editing.name;
@@ -79,7 +90,7 @@ final class WaypointEditScreen extends Screen {
 			}
 			rgb = editing.rgb;
 		} else {
-			BlockPos start = WaypointsFeature.aimed != null ? WaypointsFeature.aimed : WaypointsFeature.standingBlock(mc);
+			BlockPos start = startAt != null ? startAt : WaypointsFeature.aimed != null ? WaypointsFeature.aimed : WaypointsFeature.standingBlock(mc);
 			px = start.getX();
 			py = start.getY();
 			pz = start.getZ();
@@ -280,7 +291,7 @@ final class WaypointEditScreen extends Screen {
 		Waypoint w = editing;
 		if (w == null) {
 			w = new Waypoint();
-			w.dim = WaypointsFeature.dimension(mc);
+			w.dim = dimensionOverride != null ? dimensionOverride : WaypointsFeature.dimension(mc);
 			w.created = now;
 		} else if (!w.death) {
 			w.name = cleanName();

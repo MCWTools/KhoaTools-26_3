@@ -25,7 +25,6 @@ import khoa.api.chat.ChatCoordinates;
 import khoa.tools.client.feature.betterchat.BetterChatConfig;
 import khoa.tools.client.feature.betterchat.ChatCache;
 import khoa.tools.client.feature.chathighlight.ChatHighlightFeature;
-import khoa.tools.client.feature.chattranslator.ChatTranslatorFeature;
 
 @Mixin(ChatComponent.class)
 public abstract class ChatComponentMixin implements ChatComponentExt {
@@ -83,36 +82,9 @@ public abstract class ChatComponentMixin implements ChatComponentExt {
 		}
 	}
 
-	@Unique
-	private GuiMessage khoatools$firstBefore;
-
-	@Unique
-	private int khoatools$sizeBefore;
-
-	@Inject(method = "addMessage", at = @At("HEAD"))
-	private void khoatools$rememberState(Component content, MessageSignature signature, GuiMessageSource source,
-		GuiMessageTag tag, CallbackInfo ci) {
-		this.khoatools$firstBefore = this.allMessages.isEmpty() ? null : this.allMessages.getFirst();
-		this.khoatools$sizeBefore = this.allMessages.size();
-	}
-
-	// Chat Translator: the message was added as received; now hand it over so it can be replaced by the translation.
-	@Inject(method = "addMessage", at = @At("TAIL"))
-	private void khoatools$translate(Component content, MessageSignature signature, GuiMessageSource source,
-		GuiMessageTag tag, CallbackInfo ci) {
-		if (this.allMessages.isEmpty()) {
-			return;
-		}
-		GuiMessage added = this.allMessages.getFirst();
-		if (added == this.khoatools$firstBefore && this.allMessages.size() == this.khoatools$sizeBefore) {
-			return; // nothing was added (message dropped)
-		}
-		ChatTranslatorFeature.onMessage((ChatComponent) (Object) this, added, content, signature, source, tag);
-	}
-
 	@ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private Component khoatools$makeCoordinatesClickable(Component content) {
-		return ChatTranslatorFeature.markTranslatable(ChatHighlightFeature.apply(ChatCoordinates.makeClickable(content)));
+		return ChatHighlightFeature.apply(ChatCoordinates.makeClickable(content));
 	}
 
 	@Override

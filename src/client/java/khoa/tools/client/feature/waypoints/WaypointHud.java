@@ -36,6 +36,19 @@ final class WaypointHud {
 	private WaypointHud() {
 	}
 
+	/** The waypoint whose board is zoomed because you look at it (null = none, or Zoom when looked at is off). */
+	static Waypoint focused(Minecraft mc) {
+		if (focusId == null) {
+			return null;
+		}
+		for (Waypoint w : WaypointStore.current(mc)) {
+			if (w.id.equals(focusId)) {
+				return w;
+			}
+		}
+		return null;
+	}
+
 	private record Spot(Waypoint wp, float x, float y, double distance) {
 	}
 

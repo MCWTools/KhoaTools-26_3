@@ -85,6 +85,7 @@ public final class WaypointsFeature implements KhoaFeature {
 			Setting.slider("death_max", "Death waypoints kept", "How many death points are kept; the oldest are deleted.", 1, 20, () -> KhoaConfig.getInt(ID, "death_max", 5), v -> KhoaConfig.put(ID, "death_max", v)),
 			Setting.slider("timer_range", "Despawn timer range (blocks)", "Dropped items only age while their chunk is ticking, so the 5 minute countdown only runs while you are this close (horizontally).", 32, 320, () -> KhoaConfig.getInt(ID, "timer_range", 128), v -> KhoaConfig.put(ID, "timer_range", v)),
 			KhoaKeybinds.setting(ID, "open_key", "Open manager key", "Opens the waypoint list.", () -> activate(Minecraft.getInstance())),
+			KhoaKeybinds.setting(ID, "delete_key", "Delete waypoint key", "Look at a waypoint (its board zooms) and press this key: a small prompt asks to confirm (Enter or the same key = delete, Esc = cancel). Shift + the key deletes at once. Not set by default.", () -> deleteLooked(Minecraft.getInstance())),
 			KhoaKeybinds.setting(ID, "quick_key", "Quick waypoint key", "Opens Create waypoint for the block you aim at (or stand on) with a random biome colour and the name box ready: type, press Enter.", () -> quick(Minecraft.getInstance())),
 			Setting.bool(PlayerNames.SETTING, "Use saved player name (Auto write name)", "Every few seconds, write new names of the online player list into an all-time file of this server (.minecraft/khoatools/playernames/<ip>_<port>.json). Tab in the name box then completes from the online players and the saved ones.", PlayerNames::useSaved, v -> KhoaConfig.put(ID, PlayerNames.SETTING, v)));
 	}
@@ -141,6 +142,23 @@ public final class WaypointsFeature implements KhoaFeature {
 		return KhoaBlockColor.brighten(KhoaBlockColor.averageRgb(state, Direction.UP), 0.15F);
 	}
 
+	/**
+	 * Public entry point for other mods (Seed Map finds it by reflection): opens the Create waypoint screen on the given block with the usual
+	 * colour, the name box focused. {@code parent} is shown again when the screen closes.
+	 */
+	public static void openCreateAt(Screen parent, int x, int y, int z) {
+		openCreateAt(parent, x, y, z, null);
+	}
+
+	/** Same, for a waypoint in another dimension (id such as minecraft:the_nether); null = the current dimension. */
+	public static void openCreateAt(Screen parent, int x, int y, int z, String dimension) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || mc.player == null) {
+			return;
+		}
+		mc.gui.setScreen(new WaypointEditScreen(parent, null, new BlockPos(x, y, z), dimension));
+	}
+
 	static String dimension(Minecraft mc) {
 		return mc.level.dimension().identifier().toString();
 	}
@@ -151,6 +169,26 @@ public final class WaypointsFeature implements KhoaFeature {
 		}
 		int range = range();
 		return Math.abs(mc.player.getX() - (w.x + 0.5)) <= range && Math.abs(mc.player.getZ() - (w.z + 0.5)) <= range;
+	}
+
+	/** Delete waypoint key: the waypoint whose board is zoomed (looked at). */
+	static void deleteLooked(Minecraft mc) {
+		if (mc.level == null || mc.player == null) {
+			return;
+		}
+		Waypoint w = WaypointHud.focused(mc);
+		if (w == null) {
+			KhoaFeature.say(mc, "Waypoints: look at a waypoint (its board zooms) and press the key again.");
+			return;
+		}
+		int key = KhoaConfig.getInt(ID, "delete_key", KhoaKeybinds.NONE);
+		if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT)
+			|| com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_RSHIFT)) {
+			WaypointStore.remove(mc, List.of(w));
+			KhoaFeature.say(mc, "Waypoints: deleted " + w.title() + ".");
+			return;
+		}
+		mc.gui.setScreen(new WaypointDeleteScreen(w, key));
 	}
 
 	private static void quick(Minecraft mc) {

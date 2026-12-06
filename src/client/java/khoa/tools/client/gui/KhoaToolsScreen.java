@@ -2,6 +2,7 @@ package khoa.tools.client.gui;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
@@ -21,6 +22,7 @@ import net.minecraft.util.FormattedCharSequence;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import khoa.tools.KhoaTools;
+import khoa.tools.client.config.KhoaCategories;
 import khoa.tools.client.config.KhoaCommandBinds;
 import khoa.tools.client.config.KhoaConfig;
 import khoa.tools.client.config.KhoaKeybinds;
@@ -62,7 +64,7 @@ public final class KhoaToolsScreen extends Screen {
 	}
 
 	/** One entry in the grid, built from either kind of feature. */
-	private record Card(String id, String name, String description, List<Setting> settings, Runnable click, BooleanSupplier active) {
+	private record Card(String id, String name, String description, List<Setting> settings, Runnable click, BooleanSupplier active, boolean cheat) {
 		boolean matches(String query) {
 			return query.isEmpty() || name.toLowerCase(Locale.ROOT).contains(query)
 				|| id.toLowerCase(Locale.ROOT).contains(query) || description.toLowerCase(Locale.ROOT).contains(query);
@@ -143,7 +145,7 @@ public final class KhoaToolsScreen extends Screen {
 		List<Card> out = new ArrayList<>();
 		String query = searchText.trim().toLowerCase(Locale.ROOT);
 		for (KhoaFeature f : KhoaFeatures.visible()) {
-			Card card = new Card(f.id(), f.displayName(), f.description(), f.settings(), () -> f.activate(this.minecraft), f::isActive);
+			Card card = new Card(f.id(), f.displayName(), f.description(), f.settings(), () -> f.activate(this.minecraft), f::isActive, f.isIllegal());
 			if (card.matches(query)) {
 				out.add(card);
 			}
@@ -195,20 +197,89 @@ public final class KhoaToolsScreen extends Screen {
 		List<Card> rest = new ArrayList<>(all);
 		rest.removeAll(top);
 		List<Placed> items = new ArrayList<>();
+		int[] index = { 0 };
 		int y = 0;
-		int index = 0;
 		if (!top.isEmpty()) {
-			items.add(new Placed(null, "h:pinned", "Pinned", -1, 0, y));
-			y += HEADER_H;
-			y = placeGrid(items, top, y, index);
-			index += top.size();
+			y = section(items, "h:pinned", "Pinned", top, y, index);
 			if (!rest.isEmpty()) {
 				items.add(new Placed(null, "h:rest", "Not Pinned", -1, 0, y));
 				y += HEADER_H;
 			}
 		}
-		y = placeGrid(items, rest, y, index);
+		List<Card> fixed = new ArrayList<>(); // the Gui and Setting cards stay first whatever the sort
+		for (Card c : rest) {
+			if (c.id().equals("gui") || c.id().equals("setting")) {
+				fixed.add(c);
+			}
+		}
+		rest.removeAll(fixed);
+		y = section(items, null, null, fixed, y, index);
+		Comparator<Card> byName = Comparator.comparing(c -> c.name().toLowerCase(Locale.ROOT));
+		switch (GuiSort.get()) {
+			case GuiSort.NAME_AZ -> {
+				rest.sort(byName);
+				y = section(items, null, null, rest, y, index);
+			}
+			case GuiSort.NAME_ZA -> {
+				rest.sort(byName.reversed());
+				y = section(items, null, null, rest, y, index);
+			}
+			case GuiSort.LEGIT_FIRST, GuiSort.CHEAT_FIRST -> {
+				List<Card> legit = new ArrayList<>();
+				List<Card> cheat = new ArrayList<>();
+				for (Card c : rest) {
+					(c.cheat() ? cheat : legit).add(c);
+				}
+				cheat.sort(byName); // cheat tools ignore the user's categories: one "Cheat" group, by name
+				if (GuiSort.get() == GuiSort.LEGIT_FIRST) {
+					y = categorySections(items, legit, y, index);
+					y = section(items, "h:cheat", "Cheat", cheat, y, index);
+				} else {
+					y = section(items, "h:cheat", "Cheat", cheat, y, index);
+					y = categorySections(items, legit, y, index);
+				}
+			}
+			default -> y = categorySections(items, rest, y, index);
+		}
 		return new Layout(items, Math.max(0, y - GAP));
+	}
+
+	/** One header (when {@code label} is not null) and the cards under it. */
+	private int section(List<Placed> items, String key, String label, List<Card> cards, int y, int[] index) {
+		if (cards.isEmpty()) {
+			return y;
+		}
+		if (label != null) {
+			items.add(new Placed(null, key, label, -1, 0, y));
+			y += HEADER_H;
+		}
+		y = placeGrid(items, cards, y, index[0]);
+		index[0] += cards.size();
+		return y;
+	}
+
+	/** The user's categories in creation order, then "Other" for the rest (no headers at all while no category has a card). */
+	private int categorySections(List<Placed> items, List<Card> cards, int y, int[] index) {
+		List<Card> left = new ArrayList<>(cards);
+		boolean any = false;
+		for (String name : KhoaCategories.names()) {
+			List<Card> in = new ArrayList<>();
+			for (String id : KhoaCategories.ids(name)) {
+				for (Card c : left) {
+					if (c.id().equals(id)) {
+						in.add(c);
+						break;
+					}
+				}
+			}
+			if (in.isEmpty()) {
+				continue;
+			}
+			left.removeAll(in);
+			y = section(items, "h:cat:" + name, name, in, y, index);
+			any = true;
+		}
+		return section(items, "h:other", any ? "Other" : null, left, y, index);
 	}
 
 	private int placeGrid(List<Placed> items, List<Card> cards, int startY, int firstIndex) {
@@ -585,6 +656,9 @@ public final class KhoaToolsScreen extends Screen {
 			g.centeredText(this.font, message, this.width / 2, listTop + 20, COL_DIM);
 			return;
 		}
+		if (scrub && Math.abs(scrubTarget - scroll) > 0.5) {
+			scroll += (scrubTarget - scroll) * 0.35; // the list glides to the category under the scroll bar
+		}
 		stepAnimation(layout);
 
 		g.enableScissor(0, listTop, this.width, listBottom); // full width: cards may slide in from the sides
@@ -607,6 +681,107 @@ public final class KhoaToolsScreen extends Screen {
 			}
 		}
 		g.disableScissor();
+		drawListBar(g, layout, mouseX, mouseY);
+	}
+
+	// ------------------------------------------------------------------ list scroll bar (Ctrl + drag = jump between categories)
+
+	private static final int BAR_W = 4;
+	private boolean dragBar;
+	/** Ctrl was held when the bar was grabbed: dragging picks a category instead of scrolling. */
+	private boolean scrub;
+	private int scrubIndex;
+	private double scrubTarget;
+	/** 0..1: where the bar itself sits while scrubbing (it follows the mouse, it never snaps to a category). */
+	private double scrubFrac;
+
+	private int barX() {
+		return frameX + frameW + 3;
+	}
+
+	/** The headers the scroll bar can jump to (not "Not Pinned": it is only a divider). */
+	private List<Placed> headers(Layout layout) {
+		List<Placed> out = new ArrayList<>();
+		for (Placed p : layout.items()) {
+			if (p.card() == null && !p.key().equals("h:rest")) {
+				out.add(p);
+			}
+		}
+		return out;
+	}
+
+	private double listMax(Layout layout) {
+		return Math.max(0, layout.height() - (listBottom - listTop));
+	}
+
+	private void drawListBar(GuiGraphicsExtractor g, Layout layout, int mouseX, int mouseY) {
+		double max = listMax(layout);
+		if (max <= 0) {
+			return;
+		}
+		int trackH = listBottom - listTop;
+		int barH = Math.max(20, (int) (trackH * (double) trackH / (trackH + max)));
+		int barY = listTop + (int) ((trackH - barH) * (scrub ? scrubFrac : Math.min(1.0, scroll / max)));
+		int x = barX();
+		boolean hot = dragBar || inside(mouseX, mouseY, x - 3, listTop, BAR_W + 8, trackH);
+		g.fill(x, listTop, x + BAR_W, listBottom, 0x60000000);
+		g.fill(x, barY, x + BAR_W, barY + barH, scrub ? 0xE0FFD866 : hot ? 0xE0DDDDDD : 0xC0AAAAAA);
+		if (!scrub) {
+			return;
+		}
+		List<Placed> heads = headers(layout);
+		int n = heads.size();
+		if (n == 0) {
+			return;
+		}
+		int widest = 0;
+		for (Placed h : heads) {
+			widest = Math.max(widest, this.font.width(h.label()));
+		}
+		int panelW = (int) (widest * 1.25F) + 10;
+		g.fill(x - panelW - 4, listTop, x - 2, listBottom, 0x40000000); // thin, light backing: the cards stay readable
+		for (int i = 0; i < n; i++) {
+			double d = Math.abs(i - scrubIndex);
+			float size = (float) (0.8 + 0.5 * Math.exp(-d * d * 0.8)); // small text; the nearest category grows, its neighbours a little
+			int ly = listTop + (int) ((i + 0.5) * trackH / n);
+			int color = i == scrubIndex ? 0xFFFFD866 : d == 1 ? 0xFFCCCCCC : 0xFF888888;
+			g.pose().pushMatrix();
+			g.pose().translate(x - 6, ly);
+			g.pose().scale(size, size);
+			g.text(this.font, heads.get(i).label(), -this.font.width(heads.get(i).label()), -4, color);
+			g.pose().popMatrix();
+		}
+	}
+
+	/** Mouse at height {@code my} on the bar: scroll proportionally, or (Ctrl) pick the category line under it. */
+	private void moveBar(double my) {
+		Layout layout = buildLayout();
+		double max = listMax(layout);
+		int trackH = listBottom - listTop;
+		if (scrub) {
+			List<Placed> heads = headers(layout);
+			if (heads.isEmpty()) {
+				return;
+			}
+			int n = heads.size();
+			int barH = Math.max(20, (int) (trackH * (double) trackH / (trackH + max)));
+			scrubFrac = Math.max(0, Math.min(1, (my - listTop - barH / 2.0) / Math.max(1, trackH - barH)));
+			int best = 0; // the category line nearest to the mouse
+			double bestD = Double.MAX_VALUE;
+			for (int i = 0; i < n; i++) {
+				double dist = Math.abs(listTop + (i + 0.5) * trackH / n - my);
+				if (dist < bestD) {
+					bestD = dist;
+					best = i;
+				}
+			}
+			scrubIndex = best;
+			scrubTarget = Math.max(0, Math.min(max, heads.get(scrubIndex).y()));
+		} else {
+			int barH = Math.max(20, (int) (trackH * (double) trackH / (trackH + max)));
+			double frac = (my - listTop - barH / 2.0) / Math.max(1, trackH - barH);
+			scroll = Math.max(0, Math.min(max, frac * max));
+		}
 	}
 
 	private void drawCard(GuiGraphicsExtractor g, Placed p, int mouseX, int mouseY) {
@@ -823,10 +998,10 @@ public final class KhoaToolsScreen extends Screen {
 		}
 		double mx = event.x();
 		double my = event.y();
-		return configCard == null ? clickList(mx, my, event.hasShiftDown()) : clickConfig(mx, my);
+		return configCard == null ? clickList(mx, my, event.hasShiftDown(), event.hasControlDown()) : clickConfig(mx, my);
 	}
 
-	private boolean clickList(double mx, double my, boolean shift) {
+	private boolean clickList(double mx, double my, boolean shift, boolean ctrl) {
 		for (Tab t : Tab.values()) {
 			if (inside(mx, my, tabX(t), TAB_Y, TAB_W, TAB_H)) {
 				if (tab != t) {
@@ -840,6 +1015,12 @@ public final class KhoaToolsScreen extends Screen {
 			return false;
 		}
 		Layout layout = buildLayout();
+		if (listMax(layout) > 0 && inside(mx, my, barX() - 4, listTop, BAR_W + 10, listBottom - listTop)) {
+			dragBar = true;
+			scrub = ctrl && !headers(layout).isEmpty();
+			moveBar(my);
+			return true;
+		}
 		int cw = cardW();
 		int ch = cardH();
 		for (Placed p : layout.items()) {
@@ -1022,6 +1203,25 @@ public final class KhoaToolsScreen extends Screen {
 			}
 		}
 		return super.keyPressed(event);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (dragBar && configCard == null) {
+			moveBar(event.y());
+			return true;
+		}
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (dragBar) {
+			dragBar = false;
+			scrub = false;
+			return true;
+		}
+		return super.mouseReleased(event);
 	}
 
 	@Override
