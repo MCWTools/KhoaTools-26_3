@@ -21,6 +21,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
+import khoa.tools.client.KhoaApiStatus;
 import khoa.tools.KhoaTools;
 import khoa.tools.client.config.KhoaCategories;
 import khoa.tools.client.config.KhoaCommandBinds;
@@ -1101,7 +1102,12 @@ public final class KhoaToolsScreen extends Screen {
 				} else if (row.setting().type == Setting.Type.ITEM_LIST) {
 					commitInts(true);
 					commitCommand();
-					this.minecraft.gui.setScreen(new ItemPickerScreen(this, row.setting())); // Esc there comes back here
+					if (KhoaApiStatus.usable()) { // the item / block picker is part of KhoaAPILibs
+						this.minecraft.gui.setScreen(new ItemPickerScreen(this, row.setting())); // Esc there comes back here
+					} else if (this.minecraft.player != null) {
+						this.minecraft.player.sendSystemMessage(net.minecraft.network.chat.Component
+							.literal("[KhoaTools] " + KhoaApiStatus.featureMessage() + ".").withStyle(net.minecraft.ChatFormatting.RED));
+					}
 				} else if (row.setting().type == Setting.Type.DROPDOWN) {
 					openDropdown = row;
 				} else {

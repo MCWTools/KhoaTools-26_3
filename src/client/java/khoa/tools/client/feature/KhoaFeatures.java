@@ -57,15 +57,15 @@ public final class KhoaFeatures {
 		new PlayerInDirectionFeature(),
 		new khoa.locator.client.LocatorCoordFeature(),
 		new khoa.tools.client.feature.pw.PwScanFeature(),
-		new khoa.tools.client.feature.pw.PwNearestFeature(),
+		api("pwnearest", "PW Nearest", () -> new khoa.tools.client.feature.pw.PwNearestFeature()),
 		new khoa.tools.client.feature.pw.PwRecordFeature(),
 		new OptimizeFpsFeature(),
 		new BetterTntFeature(),
 		new LogoutGhostFeature(),
 		new SkyChangerFeature(),
 		new AutoClickerFeature(),
-		new AutoReconnectFeature(),
-		new khoa.tools.client.feature.autorespawn.AutoRespawnFeature(),
+		api("autoreconnect", "Auto Reconnect", () -> new AutoReconnectFeature()),
+		api("autorespawn", "Auto Respawn", () -> new khoa.tools.client.feature.autorespawn.AutoRespawnFeature()),
 		new AfkModeFeature(),
 		new AfkAlertFeature(),
 		new FullbrightFeature(),
@@ -83,22 +83,22 @@ public final class KhoaFeatures {
 		new DrawShapeFeature(),
 		new LightLevelOverlayFeature(),
 		new SneakFeature(),
-		new BlockLogFeature(),
+		api("blocklog", "Block Log", () -> new BlockLogFeature()),
 		new ArmorMaterialFeature(),
 		new HandSizeFeature(),
 		new SoundVolumeFeature(),
 		new TotemTweaksFeature(),
 		new ClientGiveFeature(),
 		new ItemComponentReaderFeature(),
-		new CameraFeature(),
+		api("camera", "Camera", () -> new CameraFeature()),
 		new khoa.tools.client.feature.freecam.FreecamFeature(),
-		new SpawnerFinderFeature(),
-		new BlockFinderFeature(),
-		new khoa.tools.client.feature.illegal.oregen.OreGenFeature(),
+		api("spawnerfinder", "Spawner Finder", () -> new SpawnerFinderFeature()),
+		api("blockfinder", "Block Finder", () -> new BlockFinderFeature()),
+		api("oregen", "Ore Gen", () -> new khoa.tools.client.feature.illegal.oregen.OreGenFeature()),
 		new MobFinderFeature(),
-		new WaypointsFeature(),
+		api("waypoints", "Waypoints", () -> new WaypointsFeature()),
 		new khoa.tools.client.feature.airplace.AirPlaceFeature(),
-		new khoa.tools.client.feature.blocktext.BlockTextFeature(),
+		api("blocktext", "Block Text", () -> new khoa.tools.client.feature.blocktext.BlockTextFeature()),
 		new khoa.tools.client.feature.searchsuggestion.SearchSuggestionFeature(),
 		new khoa.tools.client.feature.camlock.CamLockFeature(),
 		new khoa.tools.client.feature.automation.AutoToolFeature(),
@@ -114,15 +114,31 @@ public final class KhoaFeatures {
 		new khoa.tools.client.feature.biggerhitbox.BiggerHitboxFeature(),
 		new khoa.tools.client.feature.lazychunk.LazyChunkVisualFeature(),
 		new khoa.tools.client.feature.remote.RemoteSwitchClientFeature(),
-		new khoa.tools.client.feature.movementhud.MovementHudFeature(),
-		new khoa.tools.client.feature.drawshape2.DrawShapeV2Feature(),
-		new khoa.tools.client.feature.palette.PaletteClientFeature(),
+		api("movementhud", "Movement HUD", () -> new khoa.tools.client.feature.movementhud.MovementHudFeature()),
+		api("drawshape2", "Draw Shape V2", () -> new khoa.tools.client.feature.drawshape2.DrawShapeV2Feature()),
+		api("palette", "Building Palette", () -> new khoa.tools.client.feature.palette.PaletteClientFeature()),
 		new khoa.tools.client.feature.movementrecorder.MovementRecorderFeature()
 		// new SimulateFeature() (hidden for now)
 		// add new features here
 	));
 
 	private KhoaFeatures() {
+	}
+
+	/**
+	 * Features that need KhoaAPILibs. The real class is only created when the API is installed and new enough, otherwise (or when
+	 * creating it fails because the API does not match) a {@link MissingApiFeature} with the same id and name takes its place.
+	 * The lambda keeps the feature class from being loaded at all when the API cannot be used.
+	 */
+	private static KhoaFeature api(String id, String name, java.util.function.Supplier<KhoaFeature> real) {
+		if (khoa.tools.client.KhoaApiStatus.usable()) {
+			try {
+				return real.get();
+			} catch (LinkageError e) {
+				khoa.tools.client.KhoaApiStatus.markBroken(e);
+			}
+		}
+		return new MissingApiFeature(id, name);
 	}
 
 	public static List<KhoaFeature> all() {

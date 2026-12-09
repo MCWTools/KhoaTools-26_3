@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.network.chat.Component;
 
+import khoa.tools.client.KhoaApiStatus;
 import khoa.tools.client.feature.KhoaFeature;
 import khoa.tools.setting.Setting;
 import khoa.tools.client.chat.ChatComponentExt;
@@ -78,12 +79,16 @@ public final class BetterChatFeature implements KhoaFeature {
 	}
 
 	private static void applyCache(Minecraft mc, boolean enabled) {
-		if (!enabled) {
+		if (!enabled && KhoaApiStatus.usable()) {
 			ChatCache.onCacheToggled(mc, false); // flush to disk while the option is still on
 		}
 		BetterChatConfig.setCache(enabled);
 		if (enabled) {
-			ChatCache.onCacheToggled(mc, true);
+			if (KhoaApiStatus.usable()) {
+				ChatCache.onCacheToggled(mc, true);
+			} else {
+				KhoaFeature.say(mc, "Saving chat per server: " + KhoaApiStatus.featureMessage() + ".");
+			}
 		}
 	}
 
@@ -91,11 +96,11 @@ public final class BetterChatFeature implements KhoaFeature {
 	public void onInit() {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			BetterChatConfig.resetLimit();
-			ChatCache.onJoin(client);
+			if (KhoaApiStatus.usable()) ChatCache.onJoin(client);
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ChatCache.onDisconnect());
-		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatCache.tick());
-		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChatCache.flush(false));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { if (KhoaApiStatus.usable()) ChatCache.onDisconnect(); });
+		ClientTickEvents.END_CLIENT_TICK.register(client -> { if (KhoaApiStatus.usable()) ChatCache.tick(); });
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> { if (KhoaApiStatus.usable()) ChatCache.flush(false); });
 	}
 
 	@Override

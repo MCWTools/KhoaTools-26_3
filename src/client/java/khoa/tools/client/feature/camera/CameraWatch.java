@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 
+import khoa.tools.client.KhoaApiStatus;
 import khoa.tools.client.config.KhoaConfig;
 import khoa.tools.client.mixin.KeyMappingKeyAccessor;
 
@@ -68,12 +69,27 @@ public final class CameraWatch {
 		return pitch;
 	}
 
+	/**
+	 * The per server / dimension key lives in KhoaAPILibs. Without it freecam still works: the key is then the identity of the
+	 * current level object, which also changes on every dimension change and reconnect, so the watch still ends there.
+	 */
+	private static String worldKeyOf(Minecraft mc) {
+		if (KhoaApiStatus.usable()) {
+			try {
+				return CameraStore.worldKey(mc);
+			} catch (LinkageError e) {
+				KhoaApiStatus.markBroken(e);
+			}
+		}
+		return "level@" + System.identityHashCode(mc.level);
+	}
+
 	public static void start(Minecraft mc, CameraStore.Cam cam, boolean viaKey) {
 		stop();
 		watching = true;
 		fromKey = viaKey;
 		name = cam.name;
-		worldKey = CameraStore.worldKey(mc);
+		worldKey = worldKeyOf(mc);
 		pos = new Vec3(cam.x, cam.y, cam.z);
 		yaw = cam.yaw;
 		pitch = cam.pitch;
@@ -101,7 +117,7 @@ public final class CameraWatch {
 		fromKey = false;
 		free = true;
 		name = "Freecam";
-		worldKey = CameraStore.worldKey(mc);
+		worldKey = worldKeyOf(mc);
 		lastNanos = System.nanoTime();
 	}
 
@@ -228,7 +244,7 @@ public final class CameraWatch {
 
 	/** Called every tick: ends the watch when the world / dimension changed. */
 	public static void validate(Minecraft mc) {
-		if (watching && (mc.level == null || !java.util.Objects.equals(worldKey, CameraStore.worldKey(mc))
+		if (watching && (mc.level == null || !java.util.Objects.equals(worldKey, worldKeyOf(mc))
 			|| (free && (mc.player != freePlayer || !mc.player.isAlive())))) {
 			stop();
 		}

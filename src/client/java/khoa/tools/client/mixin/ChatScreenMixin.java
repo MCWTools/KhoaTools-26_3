@@ -21,6 +21,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 
+import khoa.tools.client.KhoaApiStatus;
 import khoa.tools.client.chat.ChatComponentExt;
 import khoa.api.chat.ChatCoordinates;
 import khoa.tools.client.chat.ChatLineFinder;
@@ -89,7 +90,7 @@ public abstract class ChatScreenMixin {
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void khoatools$beginEditMessage(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !event.hasControlDown() || !event.hasAltDown() || event.hasShiftDown()
-			|| !BetterChatConfig.editMessage()) {
+			|| !BetterChatConfig.editMessage() || !KhoaApiStatus.usable()) {
 			return;
 		}
 
@@ -107,7 +108,7 @@ public abstract class ChatScreenMixin {
 
 	@Inject(method = "handleChatInput", at = @At("HEAD"), cancellable = true)
 	private void khoatools$finishEditMessage(String message, boolean addToRecent, CallbackInfo ci) {
-		if (ChatMessageEdit.isEditing()) {
+		if (KhoaApiStatus.usable() && ChatMessageEdit.isEditing()) {
 			ChatMessageEdit.finish(message);
 			ci.cancel(); // never sent to the server
 		}
@@ -115,13 +116,15 @@ public abstract class ChatScreenMixin {
 
 	@Inject(method = "removed", at = @At("HEAD"))
 	private void khoatools$cancelEditMessage(CallbackInfo ci) {
-		ChatMessageEdit.cancel();
+		if (KhoaApiStatus.usable()) {
+			ChatMessageEdit.cancel();
+		}
 	}
 
 	@Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true)
 	private void khoatools$copyClickedCoordinate(Style style, boolean insert, CallbackInfoReturnable<Boolean> cir) {
 		if (insert || !(style.getClickEvent() instanceof ClickEvent.CopyToClipboard copy)
-			|| !ChatCoordinates.isCoordinate(copy.value())) {
+			|| !KhoaApiStatus.usable() || !ChatCoordinates.isCoordinate(copy.value())) {
 			return;
 		}
 

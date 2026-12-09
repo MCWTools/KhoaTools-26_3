@@ -20,6 +20,7 @@ import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
 
+import khoa.tools.client.KhoaApiStatus;
 import khoa.tools.client.chat.ChatComponentExt;
 import khoa.api.chat.ChatCoordinates;
 import khoa.tools.client.feature.betterchat.BetterChatConfig;
@@ -75,16 +76,37 @@ public abstract class ChatComponentMixin implements ChatComponentExt {
 	private void khoatools$record(Component content, MessageSignature signature, GuiMessageSource source,
 		GuiMessageTag tag, CallbackInfo ci) {
 		if (source != GuiMessageSource.SYSTEM_CLIENT) {
-			ChatCache.record(content);
+			khoatools$cache(content);
 			ChatHighlightFeature.onServerMessage(content);
 		} else if (BetterChatConfig.cacheClientMessages()) {
-			ChatCache.record(content); // optional: messages made by this mod / client commands are kept too
+			khoatools$cache(content); // optional: messages made by this mod / client commands are kept too
 		}
 	}
 
 	@ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private Component khoatools$makeCoordinatesClickable(Component content) {
-		return ChatHighlightFeature.apply(ChatCoordinates.makeClickable(content));
+		Component clickable = content;
+		if (KhoaApiStatus.usable()) { // needs KhoaAPILibs; without it coordinates are just not clickable
+			try {
+				clickable = ChatCoordinates.makeClickable(content);
+			} catch (LinkageError e) {
+				KhoaApiStatus.markBroken(e);
+			}
+		}
+		return ChatHighlightFeature.apply(clickable);
+	}
+
+	/** The saved chat history lives in KhoaAPILibs: skipped when it is missing or too old. */
+	@Unique
+	private static void khoatools$cache(Component content) {
+		if (!KhoaApiStatus.usable()) {
+			return;
+		}
+		try {
+			ChatCache.record(content);
+		} catch (LinkageError e) {
+			KhoaApiStatus.markBroken(e);
+		}
 	}
 
 	@Override

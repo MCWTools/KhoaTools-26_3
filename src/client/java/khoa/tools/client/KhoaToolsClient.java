@@ -38,6 +38,7 @@ public class KhoaToolsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		KhoaConfig.load();
+		KhoaApiStatus.init(); // KhoaAPILibs is optional: checks it and warns once on the first world join
 		khoa.tools.client.controls.ControlsSelfTest.init();
 		khoa.tools.client.feature.waypoints.ListSelfTest.init();
 		khoa.tools.client.feature.movementrecorder.MovementSelfTest.init();
