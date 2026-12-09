@@ -287,15 +287,24 @@ public final class KhoaControls {
 
 	/** True when another control (or another binding) has exactly this chord. For the "shared" colour only: both still run. */
 	public static boolean isShared(KeyMapping self, int index, List<InputConstants.Key> chord) {
+		return !conflicts(self, index, chord).isEmpty();
+	}
+
+	/** The other controls that have exactly this chord (each listed once). */
+	public static List<KeyMapping> conflicts(KeyMapping self, int index, List<InputConstants.Key> chord) {
+		List<KeyMapping> out = new ArrayList<>();
 		for (KeyMapping other : Minecraft.getInstance().options.keyMappings) {
 			List<List<InputConstants.Key>> binds = bindings(other);
 			for (int i = 0; i < binds.size(); i++) {
 				if ((other != self || i != index) && sameChord(binds.get(i), chord)) {
-					return true;
+					if (other != self && !out.contains(other)) {
+						out.add(other);
+					}
+					break;
 				}
 			}
 		}
-		return false;
+		return out;
 	}
 
 	private static boolean sameChord(List<InputConstants.Key> a, List<InputConstants.Key> b) {

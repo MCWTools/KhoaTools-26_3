@@ -148,7 +148,7 @@ public final class KhoaExtraKeys {
 		}
 	}
 
-	private static boolean down(InputConstants.Key key) {
+	static boolean down(InputConstants.Key key) {
 		if (key.getType() == InputConstants.Type.KEYBOARD) {
 			return InputConstants.isKeyDown(key.getValue());
 		}

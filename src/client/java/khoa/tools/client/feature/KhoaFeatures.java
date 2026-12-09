@@ -48,6 +48,7 @@ public final class KhoaFeatures {
 	private static final List<KhoaFeature> ALL = new ArrayList<>(List.of(
 		new OpenGuiFeature(),
 		new khoa.tools.client.feature.setting.SettingFeature(),
+		new khoa.tools.client.feature.multikeybind.MultiKeybindFeature(),
 		new khoa.tools.client.feature.farlod.FarLodFeature(),
 		new IpFinderFeature(),
 		new BetterChatFeature(),
