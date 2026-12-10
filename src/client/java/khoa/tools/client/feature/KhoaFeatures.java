@@ -90,6 +90,7 @@ public final class KhoaFeatures {
 		new TotemTweaksFeature(),
 		new ClientGiveFeature(),
 		new ItemComponentReaderFeature(),
+		new khoa.tools.client.feature.invsee.InvseeFeature(),
 		api("camera", "Camera", () -> new CameraFeature()),
 		new khoa.tools.client.feature.freecam.FreecamFeature(),
 		api("spawnerfinder", "Spawner Finder", () -> new SpawnerFinderFeature()),

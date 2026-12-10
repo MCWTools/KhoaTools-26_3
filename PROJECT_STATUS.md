@@ -288,3 +288,9 @@
 - Replay stops by itself on: push (Entity.push), server velocity packet (lerpMotion), damage, teleport (> 4 blocks), death, a menu other than the inventory, leaving the world. Recording and replay refuse to start while the other runs. HUD shows REC time / replay time left and total.
 - File: `.minecraft/khoatools/movementrecorder/<name>.mrec`, gzip, varint deltas (view in 1/100 degree). Stopping opens a Save / Cancel prompt with a name box; names are made safe (spaces -> _, illegal characters dropped, 40 chars, Windows device names avoided, existing name -> _2).
 - Verified: dev self test `runClient -Pmovetest` 27/27 (codec round trip, name rules, scripted 3 s recording -> 189 byte file, replay from a +90 degree start turned the same 60 degrees and walked, pause, push and damage stop it, mutual exclusion). NOT verified: inventory clicks replay and creative inventory (the dev world is creative, which opens another screen; creative clicks are not recorded), real keyboard/mouse, multiplayer, anti-cheat acceptance (a replay is input automation).
+
+## Invsee + KhoaGUI in nether portal (2026-12-10, 1.11.0)
+
+- New card "Invsee" (`feature/invsee`): `/khoatoolsclient invsee [player]` (suggests the players loaded right now). Read-only screen with 6 slots (main hand, off hand, armor) and a player dropdown, read from the entity every frame. Only what the server sends about other players.
+- `KhoaToolsScreen.isAllowedInPortal()` returns true: /khoagui opens and stays open inside a nether portal (that screen only).
+- Verified: `gradlew build`. NOT verified in game.

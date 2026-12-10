@@ -140,6 +140,12 @@ public final class KhoaToolsScreen extends Screen {
 		super(Component.literal("KhoaTools"));
 	}
 
+	/** Passive: standing in a nether portal normally closes every screen; this one may be opened and stays open. */
+	@Override
+	public boolean isAllowedInPortal() {
+		return true;
+	}
+
 	// ------------------------------------------------------------------ data
 
 	private List<Card> cards() {
