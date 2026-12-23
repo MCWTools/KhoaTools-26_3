@@ -3,7 +3,7 @@
 	"id": "khoatools",
 	"version": "${version}",
 	"name": "KhoaTools",
-	"description": "Expandable toolbox: downloadchunk, loaddownloadedchunk, betterchat, getip, locatorfinder, optimizefps, logoutghost, sky, autoclicker, autoreconnect, afkmode, fullbright. Commands: /khoagui (GUI), /khoatoolsclient ... (client features) and /khoatools ... (server features, op only).",
+	"description": "Expandable toolbox: downloadchunk, loaddownloadedchunk, betterchat, getip, optimizefps, logoutghost, sky, autoclicker, autoreconnect, afkmode, fullbright. Commands: /khoagui (GUI), /khoatoolsclient ... (client features) and /khoatools ... (server features, op only).",
 	"authors": [
 		"Khoa"
 	],

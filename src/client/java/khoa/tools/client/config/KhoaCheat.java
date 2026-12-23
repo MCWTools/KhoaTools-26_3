@@ -32,7 +32,7 @@ public final class KhoaCheat {
 	public static final Set<String> ILLEGAL_IDS = Set.of(
 		"blockfinder", "spawnerfinder", "mobfinder", "oregen",
 		"downloadchunk", "loaddownloadedchunk",
-		"airplace", "ghostitem",
+		"airplace", "ghostitem", "crouchnametag",
 		"visiblebarrier", "camera", "autofish", "autodrop", "autoeat",
 		"seedcracker", "freecam", "biggerhitbox", "movementrecorder");
 
@@ -121,6 +121,12 @@ public final class KhoaCheat {
 	public static void reload() {
 		hiddenNames = null;
 		apply();
+	}
+
+	/** Re-reads the cheat switch and the hidden file after config/khoatools.json was reloaded. */
+	public static void reloadSwitch() {
+		enabled = null;
+		reload();
 	}
 
 	/**

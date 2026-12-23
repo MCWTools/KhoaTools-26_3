@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.components.EditBox;
@@ -28,6 +29,7 @@ import khoa.tools.client.chat.ChatLineFinder;
 import khoa.tools.client.chat.ChatMessageEdit;
 import khoa.tools.client.chat.RawChatText;
 import khoa.tools.client.feature.betterchat.BetterChatConfig;
+import khoa.tools.client.feature.farmcounter.FarmCounterFeature;
 
 @Mixin(ChatScreen.class)
 public abstract class ChatScreenMixin {
@@ -64,8 +66,25 @@ public abstract class ChatScreenMixin {
 		boolean alt = khoatools$down(InputConstants.KEY_LALT, InputConstants.KEY_RALT);
 		boolean copy = ctrl && shift && BetterChatConfig.copyRaw();
 		boolean edit = ctrl && alt && !shift && BetterChatConfig.editMessage();
-		if ((copy || edit) && khoatools$messageAtY(mouseY) != null) {
+		if ((copy || edit) && khoatools$messageAtY(mouseY) != null || khoatools$overFarmLink(mouseX, mouseY)) {
 			graphics.requestCursor(CursorTypes.POINTING_HAND);
+		}
+	}
+
+	@Unique
+	private boolean khoatools$overFarmLink(int mouseX, int mouseY) {
+		Minecraft minecraft = Minecraft.getInstance();
+		ActiveTextCollector.ClickableStyleFinder finder = new ActiveTextCollector.ClickableStyleFinder(minecraft.font, mouseX, mouseY);
+		minecraft.gui.hud.getChat().captureClickableText(finder, minecraft.getWindow().getGuiScaledHeight(), minecraft.gui.hud.getGuiTicks(), this.displayMode);
+		Style style = finder.result();
+		return style != null && style.getClickEvent() instanceof ClickEvent.Custom custom && custom.id().equals(FarmCounterFeature.OPEN_EVENT);
+	}
+
+	@Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true)
+	private void khoatools$openFarmStats(Style style, boolean insert, CallbackInfoReturnable<Boolean> cir) {
+		if (!insert && style.getClickEvent() instanceof ClickEvent.Custom custom && custom.id().equals(FarmCounterFeature.OPEN_EVENT)) {
+			FarmCounterFeature.openReport(custom.payload().flatMap(tag -> tag.asInt()).orElse(0));
+			cir.setReturnValue(true);
 		}
 	}
 

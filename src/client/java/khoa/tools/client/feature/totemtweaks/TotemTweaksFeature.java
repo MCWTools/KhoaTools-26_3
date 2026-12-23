@@ -117,6 +117,11 @@ public final class TotemTweaksFeature implements KhoaFeature {
 	}
 
 	@Override
+	public void onConfigReload() {
+		onInit(); // only reads the config
+	}
+
+	@Override
 	public void onInit() {
 		itemText = KhoaConfig.getString(ID, "item", "").trim();
 		percent = Math.max(10, Math.min(100, KhoaConfig.getInt(ID, "size", 100)));

@@ -109,6 +109,16 @@ public final class KhoaCommandBinds {
 		return problems.isEmpty() ? null : "Command bind: " + String.join("; ", problems);
 	}
 
+	/** Applies the binds that are in the config now (after khoatools.json was reloaded). */
+	public static void reload() {
+		for (KhoaFeature feature : KhoaFeatures.all()) {
+			String text = get(feature.id());
+			if (!text.isEmpty() || BOUND.containsValue(feature.id())) {
+				set(feature.id(), text);
+			}
+		}
+	}
+
 	/** Creates /name as a copy of /khoatoolsclient featureId (same command, same argument nodes). Null = ok, else the reason. */
 	private static String register(CommandDispatcher<FabricClientCommandSource> dispatcher, String name, String featureId) {
 		CommandNode<FabricClientCommandSource> root = dispatcher.getRoot().getChild(ROOT);

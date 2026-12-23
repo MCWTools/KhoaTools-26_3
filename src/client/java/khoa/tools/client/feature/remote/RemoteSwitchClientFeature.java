@@ -104,6 +104,12 @@ public final class RemoteSwitchClientFeature implements KhoaFeature {
 	}
 
 	@Override
+	public void onConfigReload() {
+		on = KhoaConfig.getBool(ID, "enabled", true);
+		target = null;
+	}
+
+	@Override
 	public void onInit() {
 		on = KhoaConfig.getBool(ID, "enabled", true);
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> use(player, level, hand, hit.getBlockPos()));

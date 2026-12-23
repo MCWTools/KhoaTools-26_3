@@ -93,6 +93,11 @@ public final class HandSizeFeature implements KhoaFeature {
 	}
 
 	@Override
+	public void onConfigReload() {
+		onInit(); // only reads the config
+	}
+
+	@Override
 	public void onInit() {
 		percent = Math.max(10, Math.min(150, KhoaConfig.getInt(ID, "size", 100)));
 		offX = Math.max(-100, Math.min(100, KhoaConfig.getInt(ID, "x", 0)));

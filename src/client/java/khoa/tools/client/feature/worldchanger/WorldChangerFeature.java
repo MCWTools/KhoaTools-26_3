@@ -122,6 +122,11 @@ public final class WorldChangerFeature implements KhoaFeature {
 	}
 
 	@Override
+	public void onConfigReload() {
+		onInit(); // only reads the config
+	}
+
+	@Override
 	public void onInit() {
 		changeTime = KhoaConfig.getBool(ID, "change_time", true);
 		timeTick = Math.max(0, Math.min(DAY_TICKS, KhoaConfig.getInt(ID, "time", 6000)));

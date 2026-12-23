@@ -294,3 +294,31 @@
 - New card "Invsee" (`feature/invsee`): `/khoatoolsclient invsee [player]` (suggests the players loaded right now). Read-only screen with 6 slots (main hand, off hand, armor) and a player dropdown, read from the entity every frame. Only what the server sends about other players.
 - `KhoaToolsScreen.isAllowedInPortal()` returns true: /khoagui opens and stays open inside a nether portal (that screen only).
 - Verified: `gradlew build`. NOT verified in game.
+
+## See Crouched Nametags + Auto Clicker in menus (1.12.0, 2026-12-10)
+- Card `crouchnametag` (behind /khoagui cheat true): crouching players' name tags like standing ones. Mixins CrouchNameTagRange/Look.
+- Auto Clicker option `menu_click` (default on): keeps clicking in the Esc menu and KhoaTools menu by calling startAttack/startUseItem (MinecraftClickInvoker). Not in the inventory or other screens; singleplayer Esc pauses the game.
+- Verified: `gradlew build` only. NOT run in game.
+
+## 1.13.0 (2026-12-10): features moved to KhoaAdditionalTools 0.5.0
+- Moved: block text, PW scan/nearest/record, locator finder/trace/coord/player-in-direction, ore gen (with resources/oregen), playlist, movement recorder, and "Optimal placement" of the light overlay (now card `lightplanner` in the addon). `lightlevel` keeps only the red overlay. LightPlanSelfTest was removed, not ported.
+- README sections about these features and `tools/oregen_tables.py` output paths still describe the old location.
+- Verified: build of both mods, static jar checks (mixin classes, class references). NOT run in game.
+
+## 2026-12-11: 1.14.0
+- GUI theme hook for addons (`khoa.tools.api.KhoaGuiTheme`), COLOR setting with picker, conditional rows (`Setting.visibleWhen`). Used by khoaguicustomization-26_3.
+
+## 2026-12-11: 1.15.0
+- Farm Counter (feature/farmcounter): start/stop with the card or its Keybind; mobs dying nearby, items from the pickup packet, XP in points; clickable chat link opens the report (Mob / Item / XP). Checked in a dev world: 6 mobs, 17 items, 130 XP counted exactly; link, tabs and close button clicked. Keybind press, sounds, scrolling and a real farm not checked.
+
+## 2026-12-11: 1.16.0, Reload Config card
+- Card `reloadconfig` (feature/reload): screen of buttons only. Minecraft: options.txt, saved hotbars, command history, F3 screen, resource packs, chunks. KhoaTools: khoatools.json, extra key binds, hidden list, waypoints, cameras, Sky Changer, Logout Ghost, player names. Other: Iris shaders, MaLiLib/Litematica configs, /reload. "Reload All Configs" = config files only.
+- A JSON file that does not parse is refused and the data in memory is kept. `KhoaFeature.onConfigReload()` is the hook for features (and addons) that cache config values.
+- Removed the `TempCopyTest.start()` call from KhoaToolsClient (leftover test: it filled the area around the player with random blocks and closed the game in any world). The file TempCopyTest.java is still there, unused.
+- Verified: `gradlew build`; dev world test (temporary class, removed): options.txt, hotbar.nbt, command history, khoatools.json (incl. broken file refused) re-read after editing them; the other buttons ran without error; screen screenshot checked. NOT verified: Iris and MaLiLib buttons, /reload, mouse clicks.
+
+## 2026-12-13: Fog sliders, Overlays, Portal Distance (1.16.0, not bumped)
+- Fog card: sliders `powder_snow_fade`, `effect_fade` (Darkness/Blindness).
+- Card `overlays`: Poison overlay transparency (the green Nausea overlay, `Hud.extractConfusionOverlay`), Nether portal transparency (`Hud.extractPortalOverlay`), Keep GUI open in nether portal (redirect of `Screen.isAllowedInPortal` in `LocalPlayer.handlePortalTransitionEffect`).
+- Card `portaldistance`: box (2D flat square / 3D cube) around each nether portal; radius 128 in the Overworld, 16 in the Nether (`PortalForcer` NETHER_PORTAL_RADIUS 16 / OVERWORLD_PORTAL_RADIUS 128, `PoiManager.getInSquare`).
+- Verified: `gradlew.bat build` OK. In game: see the session log.

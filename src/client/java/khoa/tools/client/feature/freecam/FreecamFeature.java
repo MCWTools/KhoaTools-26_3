@@ -100,7 +100,12 @@ public final class FreecamFeature implements KhoaFeature {
 		return CameraWatch.isFree() && KhoaCheat.enabled() && usesThroughWall();
 	}
 
-	@Override public void onInit() {
+	@Override public void onConfigReload() {
+		khoa.tools.client.feature.camera.CameraWatch.reloadSpeeds();
+	}
+
+	@Override
+	public void onInit() {
 		key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.khoatools.freecam", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), KeyCategory.get()));
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {

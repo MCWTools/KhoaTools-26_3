@@ -32,7 +32,7 @@ import khoa.tools.client.config.KhoaConfig;
  * on, the list is also scanned every few seconds and every new name is kept in an all-time file per server:
  * {@code .minecraft/khoatools/playernames/<host>_<port>.json}.
  */
-final class PlayerNames {
+public final class PlayerNames {
 	static final String SETTING = "saved_names";
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	/** Real account names (a leading dot is a Bedrock player). Servers also put decorative fake entries in the tab list; those are skipped. */
@@ -204,6 +204,11 @@ final class PlayerNames {
 			return null;
 		}
 		return ServerAddress.parseString(server.ip.trim().toLowerCase(Locale.ROOT));
+	}
+
+	/** Forgets the saved names in memory; the files are read again on next use. */
+	public static void reload() {
+		LOADED.clear();
 	}
 
 	private static Path file(ServerAddress address) {

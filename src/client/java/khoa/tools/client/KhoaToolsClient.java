@@ -22,7 +22,6 @@ import khoa.tools.client.config.KhoaKeybinds;
 import khoa.tools.client.feature.KhoaFeature;
 import khoa.tools.client.feature.KhoaFeatures;
 import khoa.tools.client.gui.KhoaToolsScreen;
-import khoa.tools.client.playlist.PlaylistManager;
 
 public class KhoaToolsClient implements ClientModInitializer {
 	/** Set by the commands; the screen is opened on the next tick so the chat screen can't close it again. */
@@ -41,7 +40,6 @@ public class KhoaToolsClient implements ClientModInitializer {
 		KhoaApiStatus.init(); // KhoaAPILibs is optional: checks it and warns once on the first world join
 		khoa.tools.client.controls.ControlsSelfTest.init();
 		khoa.tools.client.feature.waypoints.ListSelfTest.init();
-		khoa.tools.client.feature.movementrecorder.MovementSelfTest.init();
 		openGuiKey = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(new net.minecraft.client.KeyMapping("key.khoatools.open_gui",
 			com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(), khoa.tools.client.util.KeyCategory.get()));
 		KhoaFeatureRegistry registry = new KhoaFeatureRegistry();
@@ -88,7 +86,6 @@ public class KhoaToolsClient implements ClientModInitializer {
 				}
 			}
 			KhoaKeybinds.tick(client);
-			PlaylistManager.tick();
 			if (openGuiNextTick) {
 				openGuiNextTick = false;
 				client.gui.setScreen(new KhoaToolsScreen());

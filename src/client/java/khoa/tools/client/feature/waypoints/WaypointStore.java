@@ -109,6 +109,34 @@ public final class WaypointStore {
 		return world(mc).waypoints;
 	}
 
+	/**
+	 * Drops every loaded world and reads the current one from disk again. Unsaved changes in memory are discarded, so edits made
+	 * to the files by hand win. Nothing changes (IOException) when a file of the current world is not valid JSON.
+	 * Returns the number of waypoints in the current world, or -1 when not in a world.
+	 */
+	public static synchronized int reload(Minecraft mc) throws IOException {
+		if (mc.level != null) {
+			Path folder = folder(mc);
+			for (String name : List.of("Waypoints.json", "Groups.json")) {
+				Path file = folder.resolve(name);
+				if (Files.exists(file)) {
+					try {
+						com.google.gson.JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+					} catch (RuntimeException e) {
+						throw new IOException(name + " is not valid JSON, nothing was reloaded");
+					}
+				}
+			}
+		}
+		LOADED.clear();
+		lastLevel = null;
+		lastFolder = null;
+		lastData = DETACHED;
+		dirty = false;
+		WorldData.touch();
+		return mc.level == null ? -1 : world(mc).waypoints.size();
+	}
+
 	// ------------------------------------------------------------------ load / save
 
 	private static WorldData load(Minecraft mc, Path folder) {

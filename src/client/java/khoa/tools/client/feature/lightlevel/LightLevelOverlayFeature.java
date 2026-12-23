@@ -53,12 +53,6 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 
 	private static final GizmoStyle STYLE = GizmoStyle.fill(ARGB.color(110, 255, 40, 40));
 
-	/** Light sources "Optimal placement" can plan for. */
-	private static final List<String> SOURCES = List.of("Torch (14)", "Lantern (15)", "Soul torch / lantern (10)", "Redstone torch (7)",
-		"Full block: glowstone etc. (15)");
-	private static final int[] EMISSION = { 14, 15, 10, 7, 15 };
-	private static final int FULL_BLOCK = 4;
-
 	private static volatile boolean dirty;
 
 	private record Cell(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, double y) {
@@ -67,7 +61,6 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 	private record Scan(LightScan.Snapshot snapshot, List<Cell> cells, long millis) {
 	}
 
-	private final LightPlanController planner = new LightPlanController();
 	private final ExecutorService scanner = Executors.newSingleThreadExecutor(task -> {
 		Thread thread = new Thread(task, "KhoaTools light scan");
 		thread.setDaemon(true);
@@ -85,7 +78,6 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 	private LightScan.Settings scanned;
 	private int chunkX;
 	private int chunkZ;
-	private boolean wasPlanning;
 	private long copyMillis;
 	private long scanMillis;
 
@@ -106,7 +98,7 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 
 	@Override
 	public String description() {
-		return "Paints red every surface whose block light level is at or below the slider (sky light is ignored). Only between Min Y and Max Y, within Distance chunks around you. Optimal placement marks (cyan, nearest one yellow) where to put as few light sources as possible so that nothing stays red; the number is how many red surfaces that source fixes.";
+		return "Paints red every surface whose block light level is at or below the slider (sky light is ignored). Only between Min Y and Max Y, within Distance chunks around you.";
 	}
 
 	@Override
@@ -119,24 +111,11 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 		return List.of(
 			Setting.slider("level", "Red light level", "Surfaces with block light level at or below this get the red overlay (0 - 15).", 0, 15,
 				LightLevelOverlayFeature::threshold, v -> KhoaConfig.put(ID, "level", v)),
-			Setting.pair("y_range", "Min Y / Max Y", "Only surfaces whose free block is between these two heights are shown and planned.",
+			Setting.pair("y_range", "Min Y / Max Y", "Only surfaces whose free block is between these two heights are shown.",
 				"Min Y", LightLevelOverlayFeature::minY, v -> KhoaConfig.put(ID, "min_y", (int) v),
 				"Max Y", LightLevelOverlayFeature::maxY, v -> KhoaConfig.put(ID, "max_y", (int) v)),
-			Setting.slider("distance", "Distance (chunks)", "Chunks around your chunk that are shown and planned (2 = 5 x 5 chunks). Bigger = slower.", 1, MAX_DISTANCE,
-				LightLevelOverlayFeature::distance, v -> KhoaConfig.put(ID, "distance", v)),
-			Setting.bool("plan", "Optimal placement", "Mark where to place light sources so that every surface gets brighter than the red light level, using as few as possible.",
-				LightLevelOverlayFeature::planning, v -> KhoaConfig.put(ID, "plan", v)),
-			Setting.dropdown("plan_source", "Light source", "The light source Optimal placement plans for.", SOURCES,
-				LightLevelOverlayFeature::source, v -> KhoaConfig.put(ID, "plan_source", v)),
-			Setting.action("plan_again", "Recalculate", "Throw the current plan away and make a new one for the whole area.", "Recalculate", planner::restart));
-	}
-
-	static boolean planning() {
-		return KhoaConfig.getBool(ID, "plan", false);
-	}
-
-	private static int source() {
-		return Math.max(0, Math.min(SOURCES.size() - 1, KhoaConfig.getInt(ID, "plan_source", 0)));
+			Setting.slider("distance", "Distance (chunks)", "Chunks around your chunk that are shown (2 = 5 x 5 chunks). Bigger = slower.", 1, MAX_DISTANCE,
+				LightLevelOverlayFeature::distance, v -> KhoaConfig.put(ID, "distance", v)));
 	}
 
 	private static int minY() {
@@ -151,41 +130,13 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 		return Math.max(1, Math.min(MAX_DISTANCE, KhoaConfig.getInt(ID, "distance", DEFAULT_DISTANCE)));
 	}
 
-	/** Nothing is waiting to be scanned or planned. */
-	boolean idle() {
-		return !needsScan && settle == 0 && job == null && (!planning() || planner.idle());
-	}
-
-	/** Client thread time of the last chunk copy, and worker times of the last scan and plan. */
-	String timings() {
-		return "copy " + copyMillis + " ms on the game thread, scan " + scanMillis + " ms, plan " + planner.planMillis() + " ms";
-	}
-
-	int shownCells() {
-		return cells.size();
-	}
-
-	LightPlanController planner() {
-		return planner;
-	}
-
 	@Override
 	public void registerCommands(LiteralArgumentBuilder<FabricClientCommandSource> root, CommandBuildContext context) {
 		root.then(ClientCommands.literal(ID)
 			.executes(ctx -> {
 				activate(ctx.getSource().getClient());
 				return 1;
-			})
-			.then(ClientCommands.literal("plan").executes(ctx -> {
-				boolean next = !planning();
-				KhoaConfig.put(ID, "plan", next);
-				Minecraft mc = ctx.getSource().getClient();
-				if (next && !on) {
-					activate(mc);
-				}
-				KhoaFeature.say(mc, "Optimal placement: " + (next ? "on" : "off"));
-				return 1;
-			})));
+			}));
 	}
 
 	private static int threshold() {
@@ -210,15 +161,11 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 		needsScan = false;
 		settle = 0;
 		sinceScan = MIN_INTERVAL;
-		planner.clear();
 	}
 
 	@Override
 	public void onInit() {
-		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-			tick(mc);
-			LightPlanSelfTest.tick(mc, this);
-		});
+		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 		LevelRenderEvents.END_EXTRACTION.register(context -> draw());
 	}
 
@@ -249,17 +196,11 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 		int high = Math.max(bottom, Math.min(top, Math.max(minY(), maxY())));
 		LightScan.Area wantedArea = new LightScan.Area((chunkX - distance) << 4, ((chunkX + distance) << 4) + 15, (chunkZ - distance) << 4,
 			((chunkZ + distance) << 4) + 15, low, high);
-		int source = source();
-		LightScan.Settings wanted = new LightScan.Settings(EMISSION[source], source == FULL_BLOCK, threshold());
-		boolean planning = planning();
-		if (!wantedArea.equals(area) || !wanted.equals(scanned) || planning != wasPlanning) {
+		LightScan.Settings wanted = new LightScan.Settings(15, false, threshold()); // emission only matters to a planner
+		if (!wantedArea.equals(area) || !wanted.equals(scanned)) {
 			area = wantedArea;
 			scanned = wanted;
-			wasPlanning = planning;
 			needsScan = true;
-			if (!planning) {
-				planner.clear();
-			}
 		}
 		if (dirty) {
 			dirty = false;
@@ -274,9 +215,6 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 				Scan scan = job.get();
 				cells = scan.cells();
 				scanMillis = scan.millis();
-				if (planning && scan.snapshot().area().equals(area) && scan.snapshot().settings().equals(scanned)) {
-					planner.offer(scan.snapshot());
-				}
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			} catch (ExecutionException e) {
@@ -302,10 +240,6 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 			});
 			needsScan = false;
 			sinceScan = 0;
-		}
-
-		if (planning) {
-			planner.tick(mc);
 		}
 	}
 
@@ -350,9 +284,6 @@ public final class LightLevelOverlayFeature implements KhoaFeature {
 		Minecraft mc = Minecraft.getInstance();
 		if (!on || mc.player == null) {
 			return;
-		}
-		if (planning()) {
-			planner.draw(mc);
 		}
 		double eyeY = mc.player.getEyePosition().y;
 		for (Cell c : cells) {

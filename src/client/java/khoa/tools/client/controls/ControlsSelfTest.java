@@ -139,7 +139,7 @@ public final class ControlsSelfTest {
 		throw new IllegalStateException("no feature " + id);
 	}
 
-	/** Auto Sprint keeps the sprint key down (hold mode and toggle mode); Auto Reconnect now saves its state. */
+	/** Auto Sprint sets the sprint input in hold and toggle mode without touching the key; Auto Reconnect saves its state. */
 	private static void sprintFeature(Minecraft mc, int step) {
 		var sprint = feature("autosprint");
 		var reconnect = feature("autoreconnect");
@@ -158,16 +158,13 @@ public final class ControlsSelfTest {
 			return;
 		}
 		String mode = step < 4 ? "hold" : "toggle";
+		boolean sprintInput = mc.player != null && mc.player.input.keyPresses.sprint();
 		switch (step) {
 			case 1, 5 -> {
-				check("auto sprint holds the key (" + mode + ")", key.isDown());
-				key.setDown(toggleOpt.get()); // the player presses (toggle) / lets go (hold) of the sprint key
-				check("the player's own release really turned it off (" + mode + ")", !key.isDown());
+				check("auto sprint sets the sprint input with the key up (" + mode + ")", sprintInput && !key.isDown());
 			}
 			case 2, 6 -> {
-				check("auto sprint takes it back after the player stops it (" + mode + ")", key.isDown());
 				sprint.activate(mc);
-				check("auto sprint off releases the key (" + mode + ")", !key.isDown());
 				check("auto sprint card is off (" + mode + ")", !sprint.isActive());
 				if (step == 2) {
 					check("auto sprint is registered", khoa.tools.client.feature.KhoaFeatures.all().contains(sprint));

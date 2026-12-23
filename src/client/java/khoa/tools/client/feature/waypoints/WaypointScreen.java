@@ -143,6 +143,8 @@ public final class WaypointScreen extends Screen {
 			.tooltip(Tooltip.create(Component.literal("Import the Xaero waypoints of this server / world.\nShift+click: pick other servers / worlds to import."))).build());
 		x += bw + GAP;
 		sort = this.addRenderableWidget(Button.builder(Component.literal("Sort"), b -> cycleSort()).bounds(x, TOP_BAR_Y, frameX + frameW - x, BAR_H).build());
+		this.addRenderableWidget(Button.builder(Component.literal("Add temporary waypoint"), b -> this.minecraft.gui.setScreen(new WaypointEditScreen(this, null).temporary()))
+			.bounds(frameX + 76 + DIM_W + 4, this.height - 26, 150, BAR_H).build());
 		back = this.addRenderableWidget(Button.builder(Component.literal("< Back"), b -> onClose()).bounds(frameX, this.height - 26, 70, BAR_H).build());
 		if (viewDim == null) {
 			viewDim = this.minecraft.level == null ? "minecraft:overworld" : WaypointsFeature.dimension(this.minecraft);
@@ -957,7 +959,7 @@ public final class WaypointScreen extends Screen {
 
 		boolean showStatus = System.currentTimeMillis() < statusUntil;
 		String hint = showStatus ? status : "Click select  Shift range  Ctrl toggle  Double click open/edit  Drag onto a group to move  Del delete";
-		g.text(this.font, this.font.plainSubstrByWidth(hint, frameW - 80 - DIM_W - 8), frameX + 76 + DIM_W + 8, this.height - 20, showStatus ? statusColor : COL_DIM);
+		g.text(this.font, this.font.plainSubstrByWidth(hint, frameW - 80 - DIM_W - 162), frameX + 76 + DIM_W + 8, this.height - 20, showStatus ? statusColor : COL_DIM);
 		super.extractRenderState(g, mouseX, mouseY, partialTick); // buttons
 		if (dimOpen) {
 			renderDimList(g, mouseX, mouseY);

@@ -18,8 +18,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
-import net.minecraft.world.level.lighting.LightEngine;
-import net.minecraft.world.phys.shapes.Shapes;
 
 /**
  * Finds the surfaces at or below the light level inside an area. The client thread only copies chunk sections
@@ -53,19 +51,7 @@ final class LightScan {
 	 * or below the threshold; {@code candidates}: grid indices where a source could be placed.
 	 */
 	record Snapshot(Settings settings, Area area, int originX, int originY, int originZ, int sizeX, int sizeY, int sizeZ,
-		BlockState[] states, long[] dark, int[] candidates) implements LightPlanner.Grid {
-		@Override
-		public int cost(int to) {
-			return Math.max(1, states[to].getLightDampening());
-		}
-
-		@Override
-		public boolean blocked(int from, int to, int dir) {
-			Direction direction = Direction.from3DDataValue(dir);
-			return Shapes.faceShapeOccludes(LightEngine.getOcclusionShape(states[from], direction),
-				LightEngine.getOcclusionShape(states[to], direction.getOpposite()));
-		}
-
+		BlockState[] states, long[] dark, int[] candidates) {
 		/** Grid index of a world cell, -1 when it is outside the grid. */
 		int index(long cell) {
 			int x = BlockPos.getX(cell) - originX;

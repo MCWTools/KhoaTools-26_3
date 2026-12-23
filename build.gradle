@@ -198,3 +198,5 @@ publishing {
 		// retrieving dependencies.
 	}
 }
+
+loom { runs { client { vmArg "-Xmx1500M"; programArgs "--quickPlaySingleplayer", "farmtest", "--width", "960", "--height", "600" } } }

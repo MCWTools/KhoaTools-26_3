@@ -3,9 +3,6 @@ package khoa.tools.client.feature;
 import java.util.ArrayList;
 import java.util.List;
 
-import khoa.locator.client.LocatorFinderClient;
-import khoa.locator.client.LocatorTraceFeature;
-import khoa.locator.client.PlayerInDirectionFeature;
 import khoa.logoutghost.client.ghost.LogoutGhostFeature;
 import khoa.sky.client.SkyChangerFeature;
 import khoa.tools.client.feature.afk.AfkModeFeature;
@@ -14,6 +11,8 @@ import khoa.tools.client.feature.autoreconnect.AutoReconnectFeature;
 import khoa.tools.client.feature.kickmyself.KickMyselfFeature;
 import khoa.tools.client.feature.fullbright.FullbrightFeature;
 import khoa.tools.client.feature.fog.FogFeature;
+import khoa.tools.client.feature.overlay.OverlayFeature;
+import khoa.tools.client.feature.portal.PortalDistanceFeature;
 import khoa.tools.client.feature.khoacopy.KhoaCopyFeature;
 import khoa.tools.client.feature.worldchanger.WorldChangerFeature;
 import khoa.tools.client.feature.visiblebarrier.VisibleBarrierFeature;
@@ -24,7 +23,6 @@ import khoa.tools.client.feature.chatsearch.ChatSearchFeature;
 import khoa.tools.client.feature.ipfinder.IpFinderFeature;
 import khoa.tools.client.feature.bettertnt.BetterTntFeature;
 import khoa.tools.client.feature.optimizefps.OptimizeFpsFeature;
-import khoa.tools.client.feature.playlist.PlaylistFeature;
 import khoa.tools.client.feature.drawshape.DrawShapeFeature;
 import khoa.tools.client.feature.lightlevel.LightLevelOverlayFeature;
 import khoa.tools.client.feature.tnthitray.TntHitRayFeature;
@@ -49,16 +47,10 @@ public final class KhoaFeatures {
 		new OpenGuiFeature(),
 		new khoa.tools.client.feature.setting.SettingFeature(),
 		new khoa.tools.client.feature.multikeybind.MultiKeybindFeature(),
+		new khoa.tools.client.feature.reload.ReloadConfigFeature(),
 		new khoa.tools.client.feature.farlod.FarLodFeature(),
 		new IpFinderFeature(),
 		new BetterChatFeature(),
-		new LocatorFinderClient(),
-		new LocatorTraceFeature(),
-		new PlayerInDirectionFeature(),
-		new khoa.locator.client.LocatorCoordFeature(),
-		new khoa.tools.client.feature.pw.PwScanFeature(),
-		api("pwnearest", "PW Nearest", () -> new khoa.tools.client.feature.pw.PwNearestFeature()),
-		new khoa.tools.client.feature.pw.PwRecordFeature(),
 		new OptimizeFpsFeature(),
 		new BetterTntFeature(),
 		new LogoutGhostFeature(),
@@ -71,15 +63,17 @@ public final class KhoaFeatures {
 		new FullbrightFeature(),
 		new WorldChangerFeature(),
 		new FogFeature(),
+		new OverlayFeature(),
+		new PortalDistanceFeature(),
 		new KhoaCopyFeature(),
 		new VisibleBarrierFeature(),
 		new KickMyselfFeature(),
-		new PlaylistFeature(),
 		new TntHitRayFeature(),
 		new ChatHighlightFeature(),
 		new ChatSearchFeature(),
 		new RulerFeature(),
 		new ItemCounterFeature(),
+		new khoa.tools.client.feature.farmcounter.FarmCounterFeature(),
 		new DrawShapeFeature(),
 		new LightLevelOverlayFeature(),
 		new SneakFeature(),
@@ -91,15 +85,14 @@ public final class KhoaFeatures {
 		new ClientGiveFeature(),
 		new ItemComponentReaderFeature(),
 		new khoa.tools.client.feature.invsee.InvseeFeature(),
+		new khoa.tools.client.feature.crouchnametag.CrouchNameTagFeature(),
 		api("camera", "Camera", () -> new CameraFeature()),
 		new khoa.tools.client.feature.freecam.FreecamFeature(),
 		api("spawnerfinder", "Spawner Finder", () -> new SpawnerFinderFeature()),
 		api("blockfinder", "Block Finder", () -> new BlockFinderFeature()),
-		api("oregen", "Ore Gen", () -> new khoa.tools.client.feature.illegal.oregen.OreGenFeature()),
 		new MobFinderFeature(),
 		api("waypoints", "Waypoints", () -> new WaypointsFeature()),
 		new khoa.tools.client.feature.airplace.AirPlaceFeature(),
-		api("blocktext", "Block Text", () -> new khoa.tools.client.feature.blocktext.BlockTextFeature()),
 		new khoa.tools.client.feature.searchsuggestion.SearchSuggestionFeature(),
 		new khoa.tools.client.feature.camlock.CamLockFeature(),
 		new khoa.tools.client.feature.automation.AutoToolFeature(),
@@ -117,8 +110,7 @@ public final class KhoaFeatures {
 		new khoa.tools.client.feature.remote.RemoteSwitchClientFeature(),
 		api("movementhud", "Movement HUD", () -> new khoa.tools.client.feature.movementhud.MovementHudFeature()),
 		api("drawshape2", "Draw Shape V2", () -> new khoa.tools.client.feature.drawshape2.DrawShapeV2Feature()),
-		api("palette", "Building Palette", () -> new khoa.tools.client.feature.palette.PaletteClientFeature()),
-		new khoa.tools.client.feature.movementrecorder.MovementRecorderFeature()
+		api("palette", "Building Palette", () -> new khoa.tools.client.feature.palette.PaletteClientFeature())
 		// new SimulateFeature() (hidden for now)
 		// add new features here
 	));

@@ -46,6 +46,8 @@ public final class WaypointsFeature implements KhoaFeature {
 	private static boolean quickNext;
 	/** The key that was pressed for it (-1 = none). */
 	private static int quickKey = -1;
+	private static boolean quickEdit;
+	private static Waypoint quickTarget;
 	private static boolean wasDead;
 	private static int saveTimer;
 
@@ -86,6 +88,7 @@ public final class WaypointsFeature implements KhoaFeature {
 			Setting.slider("timer_range", "Despawn timer range (blocks)", "Dropped items only age while their chunk is ticking, so the 5 minute countdown only runs while you are this close (horizontally).", 32, 320, () -> KhoaConfig.getInt(ID, "timer_range", 128), v -> KhoaConfig.put(ID, "timer_range", v)),
 			KhoaKeybinds.setting(ID, "open_key", "Open manager key", "Opens the waypoint list.", () -> activate(Minecraft.getInstance())),
 			KhoaKeybinds.setting(ID, "delete_key", "Delete waypoint key", "Look at a waypoint (its board zooms) and press this key: a small prompt asks to confirm (Enter or the same key = delete, Esc = cancel). Shift + the key deletes at once. Not set by default.", () -> deleteLooked(Minecraft.getInstance())),
+			KhoaKeybinds.setting(ID, "temporary_key", "Quick temporary waypoint key", "Add a temporary waypoint at the aimed block or your feet. It disappears when you return within 3 blocks.", () -> quickTemporary(Minecraft.getInstance())),
 			KhoaKeybinds.setting(ID, "quick_key", "Quick waypoint key", "Opens Create waypoint for the block you aim at (or stand on) with a random biome colour and the name box ready: type, press Enter.", () -> quick(Minecraft.getInstance())),
 			Setting.bool(PlayerNames.SETTING, "Use saved player name (Auto write name)", "Every few seconds, write new names of the online player list into an all-time file of this server (.minecraft/khoatools/playernames/<ip>_<port>.json). Tab in the name box then completes from the online players and the saved ones.", PlayerNames::useSaved, v -> KhoaConfig.put(ID, PlayerNames.SETTING, v)));
 	}
@@ -196,8 +199,26 @@ public final class WaypointsFeature implements KhoaFeature {
 			return;
 		}
 		aimed = aimedBlock(mc);
+		quickEdit = com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT)
+			|| com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_RSHIFT);
+		quickTarget = quickEdit ? WaypointHud.focused(mc) : null;
 		quickKey = KhoaConfig.getInt(ID, "quick_key", KhoaKeybinds.NONE);
 		quickNext = true;
+	}
+
+	private static void quickTemporary(Minecraft mc) {
+		if (mc.level == null || mc.player == null) return;
+		BlockPos pos = aimedBlock(mc);
+		if (pos == null) pos = standingBlock(mc);
+		Waypoint w = new Waypoint();
+		w.name = "Temporary";
+		w.temporary = true;
+		w.x = pos.getX(); w.y = pos.getY(); w.z = pos.getZ();
+		w.dim = dimension(mc);
+		w.rgb = WaypointColors.pick(mc, pos);
+		w.created = w.modified = System.currentTimeMillis();
+		WaypointStore.add(mc, w);
+		KhoaFeature.say(mc, "Waypoints: temporary waypoint added.");
 	}
 
 	/** Called by the mixin on a right click: swallowed while the area editor is open (nothing is placed or used). */
@@ -223,7 +244,11 @@ public final class WaypointsFeature implements KhoaFeature {
 		if (quickNext) {
 			quickNext = false;
 			if (mc.level != null && mc.player != null && mc.gui.screen() == null) {
-				mc.gui.setScreen(new WaypointEditScreen(null, null).openedByKey(quickKey));
+				Waypoint target = quickTarget != null ? WaypointStore.world(mc).waypoint(quickTarget.id) : null;
+				WaypointEditScreen screen = new WaypointEditScreen(null, target).openedByKey(quickKey);
+				if (quickEdit) screen.focusCoordinates();
+				mc.gui.setScreen(screen);
+				quickTarget = null;
 			}
 		}
 		if (mc.level == null || mc.player == null) {
@@ -239,12 +264,23 @@ public final class WaypointsFeature implements KhoaFeature {
 		wasDead = dead;
 
 		String dim = dimension(mc);
+		List<Waypoint> expired = new java.util.ArrayList<>();
 		for (Waypoint w : WaypointStore.current(mc)) {
+			if (w.temporary && w.dim.equals(dim)) {
+				double distance = w.distanceTo(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+				if (distance > 3 && !w.temporaryArmed) {
+					w.temporaryArmed = true;
+					WaypointStore.markDirty();
+				} else if (distance <= 3 && w.temporaryArmed) {
+					expired.add(w);
+				}
+			}
 			if (w.death && w.ticksLeft > 0 && w.dim.equals(dim) && timerNear(mc, w)) {
 				w.ticksLeft--;
 				WaypointStore.markDirty();
 			}
 		}
+		if (!expired.isEmpty()) WaypointStore.remove(mc, expired);
 		if (++saveTimer >= 200) {
 			saveTimer = 0;
 			WaypointStore.saveIfDirty();

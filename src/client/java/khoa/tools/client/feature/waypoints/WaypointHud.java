@@ -24,8 +24,6 @@ final class WaypointHud {
 	private static final double FOCUS_RADIUS = 26;
 
 	private static final Map<String, Float> SCALES = new HashMap<>();
-	private static final Map<String, Float> OFFSETS = new HashMap<>();
-	private static final Map<String, Float> OFFSETS_X = new HashMap<>();
 	private static final Set<String> STACKED = new HashSet<>();
 	private static final Map<String, Float> FACTORS = new HashMap<>();
 	private static long lastFrame;
@@ -58,9 +56,11 @@ final class WaypointHud {
 			AreaEditSession.renderHud(g, mc);
 		}
 		if (mc.level == null || mc.player == null || !WaypointsFeature.show() || mc.gui.hud.isHidden()) {
+			focusId = null;
 			return;
 		}
 		if (mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen)) {
+			focusId = null;
 			return;
 		}
 		WorldData data = WaypointStore.world(mc);
@@ -77,6 +77,7 @@ final class WaypointHud {
 			list.add(ghost);
 		}
 		if (list.isEmpty()) {
+			focusId = null;
 			return;
 		}
 		String dim = WaypointsFeature.dimension(mc);
@@ -104,7 +105,7 @@ final class WaypointHud {
 			if (!wp.dim.equals(dim) || (wp != ghost && !data.visible(wp))) {
 				continue;
 			}
-			double distance = wp.distanceTo(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+			double distance = wp.distanceTo(eye.x, eye.y, eye.z);
 			if (distance > maxDistance) {
 				continue;
 			}
@@ -126,8 +127,7 @@ final class WaypointHud {
 		long now = System.nanoTime();
 		double dt = lastFrame == 0 ? 0.016 : Math.min(0.1, (now - lastFrame) / 1e9);
 		lastFrame = now;
-		float blend = (float) (1 - Math.exp(-dt * 18));
-		float slow = (float) (1 - Math.exp(-dt * 12));
+		float blend = (float) (1 - Math.exp(-dt * 28));
 
 		// Boards that sit on top of each other are stacked: the nearest keeps its place, the next ones go above and below it in turn,
 		// each a bit smaller (down to 70%). When they no longer overlap they glide back to normal.
@@ -187,21 +187,15 @@ final class WaypointHud {
 			String id = sp.wp.id;
 			alive.add(id);
 			float[] want = goal.get(id);
-			float offset = OFFSETS.getOrDefault(id, want[0]);
-			offset += (want[0] - offset) * slow;
-			OFFSETS.put(id, offset);
-			float side = OFFSETS_X.getOrDefault(id, want[2]);
-			side += (want[2] - side) * slow;
-			OFFSETS_X.put(id, side);
+			float offset = want[0];
+			float side = want[2];
 			shown.add(new Spot(sp.wp, sp.x + side, sp.y + offset, sp.distance));
 		}
-		OFFSETS.keySet().retainAll(alive);
-		OFFSETS_X.keySet().retainAll(alive);
 
 		// Looked at = the badge whose middle is closest to the crosshair. Where badges are close together the reach of each one shrinks
 		// (half the gap to its neighbour), and the current one is kept until another is clearly closer, so it does not flicker.
 		Spot focus = null;
-		if (KhoaConfig.getBool(WaypointsFeature.ID, "zoom", true)) {
+		{
 			double cx = w / 2.0;
 			double cy = h / 2.0;
 			double[] mx = new double[shown.size()];
@@ -209,20 +203,28 @@ final class WaypointHud {
 			for (int i = 0; i < shown.size(); i++) {
 				Spot sp = shown.get(i);
 				mx[i] = sp.x;
-				my[i] = sp.y - WaypointBadge.HEIGHT * SCALES.getOrDefault(sp.wp.id, BASE) * zm / 2.0;
+				my[i] = sp.y - WaypointBadge.HEIGHT * BASE * zm / 2.0;
 			}
 			double bestDist = Double.MAX_VALUE;
 			double keptDist = Double.MAX_VALUE;
 			Spot best = null;
 			Spot kept = null;
+			List<Integer> candidates = new java.util.ArrayList<>();
+			double maxReach = FOCUS_RADIUS * zm;
 			for (int i = 0; i < shown.size(); i++) {
+				double dist = Math.hypot(mx[i] - cx, my[i] - cy);
+				if (dist <= maxReach) {
+					candidates.add(i);
+				}
+			}
+			for (int i : candidates) {
 				double gap = Double.MAX_VALUE;
-				for (int j = 0; j < shown.size(); j++) {
+				for (int j : candidates) {
 					if (j != i) {
 						gap = Math.min(gap, Math.hypot(mx[i] - mx[j], my[i] - my[j]));
 					}
 				}
-				double reach = Math.max(7 * zm, Math.min(FOCUS_RADIUS * zm, gap / 2));
+				double reach = Math.max(7 * zm, Math.min(maxReach, gap / 2));
 				double dist = Math.hypot(mx[i] - cx, my[i] - cy);
 				if (dist > reach) {
 					continue;
@@ -239,6 +241,7 @@ final class WaypointHud {
 			focus = kept != null && best != null && keptDist - bestDist < 3 ? kept : best;
 		}
 		focusId = focus == null ? null : focus.wp.id;
+		if (!KhoaConfig.getBool(WaypointsFeature.ID, "zoom", true)) focus = null;
 		Map<String, Float> drawScale = new HashMap<>();
 		for (Spot sp : shown) {
 			String id = sp.wp.id;

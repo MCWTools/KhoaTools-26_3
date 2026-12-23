@@ -4,6 +4,8 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FogType;
 
@@ -37,10 +39,36 @@ public final class FogFeature implements KhoaFeature {
 			data.environmentalStart = FAR;
 			data.environmentalEnd = FAR * 2.0F;
 		}
+		int fade = switch (type) {
+			case POWDER_SNOW -> powderSnowFade();
+			default -> hasBlindOrDark() ? effectFade() : 0;
+		};
+		if (fade > 0) {
+			float t = fade / 100.0F;
+			data.environmentalStart += (FAR - data.environmentalStart) * t;
+			data.environmentalEnd += (FAR * 2.0F - data.environmentalEnd) * t;
+		}
 		if (HIDE[4]) {
 			data.renderDistanceStart = FAR;
 			data.renderDistanceEnd = FAR * 2.0F;
 		}
+	}
+
+	private static boolean hasBlindOrDark() {
+		if (!(Minecraft.getInstance().getCameraEntity() instanceof LivingEntity living)) {
+			return false;
+		}
+		return living.hasEffect(MobEffects.BLINDNESS) || living.hasEffect(MobEffects.DARKNESS);
+	}
+
+	/** Powder snow fog transparency in percent: 0 = vanilla, 100 = no fog. */
+	private static int powderSnowFade() {
+		return Math.max(0, Math.min(100, KhoaConfig.getInt(ID, "powder_snow_fade", 0)));
+	}
+
+	/** Darkness / Blindness fog transparency in percent: 0 = vanilla, 100 = no fog. */
+	private static int effectFade() {
+		return Math.max(0, Math.min(100, KhoaConfig.getInt(ID, "effect_fade", 0)));
 	}
 
 	@Override
@@ -74,7 +102,12 @@ public final class FogFeature implements KhoaFeature {
 				KhoaConfig.put(ID, KEYS[index], v);
 			});
 		}
-		return List.of(rows);
+		List<Setting> all = new java.util.ArrayList<>(List.of(rows));
+		all.add(Setting.slider("powder_snow_fade", "Powder snow fog transparency", "How see-through the fog inside powder snow is, in percent: 0 = vanilla, 100 = no fog.", 0, 100,
+			FogFeature::powderSnowFade, v -> KhoaConfig.put(ID, "powder_snow_fade", v)));
+		all.add(Setting.slider("effect_fade", "Darkness / Blindness fog transparency", "How see-through the fog of the Darkness and Blindness effects is, in percent: 0 = vanilla, 100 = no fog.", 0, 100,
+			FogFeature::effectFade, v -> KhoaConfig.put(ID, "effect_fade", v)));
+		return all;
 	}
 
 	@Override
@@ -91,6 +124,11 @@ public final class FogFeature implements KhoaFeature {
 	public void activate(Minecraft mc) {
 		on = !on;
 		KhoaFeature.say(mc, "Fog: " + (on ? "on" : "off"));
+	}
+
+	@Override
+	public void onConfigReload() {
+		onInit(); // only reads the config
 	}
 
 	@Override

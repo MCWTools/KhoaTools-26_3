@@ -67,6 +67,10 @@ public interface KhoaFeature {
 		return khoa.tools.client.config.KhoaCheat.ILLEGAL_IDS.contains(id());
 	}
 
+	/** Re-reads whatever this feature keeps in memory from config/khoatools.json (Reload Config card). */
+	default void onConfigReload() {
+	}
+
 	/** Called once on client start (register events here). */
 	default void onInit() {
 	}

@@ -48,12 +48,12 @@ public final class KhoaCategories {
 		{ "Automation", "autoclicker", "autosprint", "autotool", "autorefill", "autoreplace", "smartmining", "autoeat", "autodrop", "autofish",
 			"autoreconnect", "autorespawn", "afkmode", "afkalert", "sneak" },
 		{ "Building", "blocktext", "drawshape", "drawshape2", "palette", "schematicguard", "airplace", "khoacopy", "bettertnt", "tnthitray" },
-		{ "Inventory & Items", "inventorytweak", "invprofile", "itemcomponentreader", "itemcounter", "customitemtab", "give", "ghostitem", "totemtweaks" },
-		{ "Visuals & Performance", "fullbright", "worldchanger", "fog", "sky", "armormaterial", "handsize", "lightlevel", "visiblebarrier", "lazychunk", "logoutghost",
+		{ "Inventory & Items", "inventorytweak", "invprofile", "itemcomponentreader", "itemcounter", "farmcounter", "customitemtab", "give", "ghostitem", "totemtweaks" },
+		{ "Visuals & Performance", "fullbright", "worldchanger", "fog", "overlays", "portaldistance", "sky", "armormaterial", "handsize", "lightlevel", "visiblebarrier", "lazychunk", "logoutghost",
 			"farlod", "optimizefps", "biggerhitbox", "soundvolume" },
 		{ "Camera", "camlock", "freecam", "camera" },
 		{ "World Finders", "blockfinder", "mobfinder", "spawnerfinder", "oregen", "seedcracker", "downloadchunk", "loaddownloadedchunk" },
-		{ "Server & Utility", "blocklog", "getip", "playlist", "findleak", "pwscan", "pwnearest", "pwrecord", "remoteswitch", "kickmyself", "fakeplayer" }
+		{ "Server & Utility", "blocklog", "getip", "playlist", "findleak", "pwscan", "pwnearest", "pwrecord", "remoteswitch", "kickmyself", "fakeplayer", "reloadconfig" }
 	};
 
 	/** First start (or only the old one-category default present): the default categories. Never recreated once the user changed them. */

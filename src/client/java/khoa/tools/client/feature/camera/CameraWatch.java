@@ -130,6 +130,12 @@ public final class CameraWatch {
 		return isFree() && keepShift;
 	}
 
+	/** Re-reads the free camera speeds from the config. */
+	public static void reloadSpeeds() {
+		speedH = KhoaConfig.getInt("freecam", "speed_h", KhoaConfig.getInt("camera", "freecamSpeedH", 10));
+		speedV = KhoaConfig.getInt("freecam", "speed_v", KhoaConfig.getInt("camera", "freecamSpeedV", 10));
+	}
+
 	public static int speedH() {
 		return speedH;
 	}

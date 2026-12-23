@@ -83,6 +83,13 @@ public final class CameraStore {
 		}
 	}
 
+	/** Forgets the cameras in memory; khoatools-cameras.json is read again on next use. */
+	public static synchronized void reload() {
+		WORLDS.clear();
+		loaded = false;
+		ensureLoaded();
+	}
+
 	private static synchronized void save() {
 		JsonObject root = new JsonObject();
 		for (Map.Entry<String, List<Cam>> e : WORLDS.entrySet()) {

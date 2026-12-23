@@ -63,6 +63,12 @@ public final class CameraFeature implements KhoaFeature {
 
 	@Override public boolean isActive() { return enabled; }
 
+	@Override public void onConfigReload() {
+		setEnabled(KhoaConfig.getBool("camera", "enabled", true));
+		rotateable = KhoaConfig.getBool("camera", "rotateable", false);
+		CameraWatch.reloadSpeeds();
+	}
+
 	@Override public void activate(Minecraft mc) {
 		setEnabled(!enabled);
 		KhoaFeature.say(mc, "[Camera] " + (enabled ? "Enabled." : "Disabled."));

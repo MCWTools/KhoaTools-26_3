@@ -23,6 +23,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import khoa.tools.client.KhoaApiStatus;
 import khoa.tools.KhoaTools;
+import khoa.tools.api.KhoaGuiTheme;
 import khoa.tools.client.config.KhoaCategories;
 import khoa.tools.client.config.KhoaCommandBinds;
 import khoa.tools.client.config.KhoaConfig;
@@ -45,14 +46,8 @@ public final class KhoaToolsScreen extends Screen {
 	private static final int TAB_H = 20;
 	private static final int TAB_W = 112;
 
-	private static final int COL_TEXT = 0xFFFFFFFF;
-	private static final int COL_DIM = 0xFFAAAAAA;
-	private static final int COL_GREEN = 0xFF55FF77;
-	private static final int BG_NORMAL = 0x90101010;
-	private static final int BG_HOVER = 0xB0303030;
-	private static final int BG_ACTIVE = 0xA02E9E4A;
-	private static final int BG_ACTIVE_HOVER = 0xC03BBF5C;
-	private static final int BORDER = 0xFF555555;
+	/** Colours and painting of the GUI, refreshed every frame (an addon may change them). */
+	private KhoaGuiTheme theme = KhoaGuiTheme.current();
 
 	private enum Tab {
 		CLIENT("ClientsideTools");
@@ -404,6 +399,7 @@ public final class KhoaToolsScreen extends Screen {
 
 	private void buildConfigRows() {
 		openDropdown = null;
+		picking = null;
 		int descLines = this.font.split(Component.literal(configCard.description()), frameW).size();
 		cfgTop = TAB_Y + TAB_H + 12 + descLines * 11 + 6;
 		int y = TAB_Y + TAB_H + 12 + descLines * 11 + 14 - (int) configScroll;
@@ -411,6 +407,9 @@ public final class KhoaToolsScreen extends Screen {
 		int controlX = frameX + frameW - controlW - 8;
 		keybindY = y;
 		for (Setting setting : configCard.settings()) {
+			if (!setting.isVisible()) {
+				continue;
+			}
 			int labelW = controlX - frameX - 24;
 			int lines = Math.max(1, Math.min(3, this.font.split(Component.literal(setting.description), labelW).size()));
 			int h = Math.max(30, 14 + lines * 11 + 6);
@@ -456,6 +455,18 @@ public final class KhoaToolsScreen extends Screen {
 					field.setValue(setting.getString());
 					field.setResponder(setting::setString);
 				}
+				this.addRenderableWidget(field);
+			} else if (setting.type == Setting.Type.COLOR) {
+				final EditBox field = new EditBox(this.font, controlX + 24, y + (h - 18) / 2, controlW - 24, 18, Component.literal(setting.label));
+				field.setMaxLength(9);
+				field.setValue(hex(setting.getColor()));
+				field.setResponder(value -> {
+					Integer argb = parseHex(value);
+					if (argb != null && argb != setting.getColor()) {
+						setting.setColor(argb);
+					}
+				});
+				box = field;
 				this.addRenderableWidget(field);
 			} else if (setting.type == Setting.Type.DECIMAL) {
 				box = decimalBox(controlX, y + (h - 18) / 2, controlW, setting.dmin < 0, setting.getDecimal(), setting::setDecimal, setting.label);
@@ -603,6 +614,7 @@ public final class KhoaToolsScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		theme = KhoaGuiTheme.current();
 		pollKeyCapture();
 		renderTitle(graphics);
 		if (configCard == null) {
@@ -611,6 +623,10 @@ public final class KhoaToolsScreen extends Screen {
 			renderConfig(graphics, mouseX, mouseY);
 		}
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick); // the EditBoxes
+		if (configCard != null && picking != null) {
+			graphics.nextStratum();
+			renderColorPicker(graphics);
+		}
 		if (configCard != null && openDropdown != null) {
 			graphics.nextStratum(); // draw the open list above the boxes and sliders of the rows below
 			renderDropdownList(graphics, mouseX, mouseY);
@@ -623,10 +639,10 @@ public final class KhoaToolsScreen extends Screen {
 		if (top <= 0.02F) {
 			return;
 		}
-		Component title = Component.literal("KhoaTools").withStyle(net.minecraft.ChatFormatting.BOLD);
+		Component title = Component.literal(theme.titleText).withStyle(net.minecraft.ChatFormatting.BOLD);
 		int y = (TAB_Y - 8) / 2;
 		g.text(this.font, title, frameX + 1, y + 1, GuiAnim.fade(0xFF000000, top));
-		g.text(this.font, title, frameX, y, GuiAnim.fade(COL_GREEN, top));
+		g.text(this.font, title, frameX, y, GuiAnim.fade(theme.title, top));
 	}
 
 	private long elapsed() {
@@ -647,12 +663,12 @@ public final class KhoaToolsScreen extends Screen {
 			int x = tabX(t);
 			boolean selected = t == tab;
 			boolean hover = inside(mouseX, mouseY, x, TAB_Y, TAB_W, TAB_H);
-			g.fill(x, TAB_Y, x + TAB_W, TAB_Y + TAB_H, GuiAnim.fade(selected ? 0xB0000000 : (hover ? 0x90303030 : 0x70000000), top));
+			g.fill(x, TAB_Y, x + TAB_W, TAB_Y + TAB_H, GuiAnim.fade(selected ? theme.tabSelected : (hover ? theme.tabHover : theme.tab), top));
 			if (selected) {
-				g.fill(x, TAB_Y + TAB_H - 2, x + TAB_W, TAB_Y + TAB_H, GuiAnim.fade(COL_GREEN, top));
+				g.fill(x, TAB_Y + TAB_H - 2, x + TAB_W, TAB_Y + TAB_H, GuiAnim.fade(theme.accent, top));
 			}
 			if (top > 0.02F) {
-				g.centeredText(this.font, t.label, x + TAB_W / 2, TAB_Y + (TAB_H - 8) / 2, GuiAnim.fade(selected ? COL_TEXT : COL_DIM, top));
+				g.centeredText(this.font, t.label, x + TAB_W / 2, TAB_Y + (TAB_H - 8) / 2, GuiAnim.fade(selected ? theme.text : theme.textDim, top));
 			}
 		}
 
@@ -660,7 +676,7 @@ public final class KhoaToolsScreen extends Screen {
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, layout.height() - (listBottom - listTop))));
 		if (layout.items().isEmpty()) {
 			String message = "Nothing found.";
-			g.centeredText(this.font, message, this.width / 2, listTop + 20, COL_DIM);
+			g.centeredText(this.font, message, this.width / 2, listTop + 20, theme.textDim);
 			return;
 		}
 		if (scrub && Math.abs(scrubTarget - scroll) > 0.5) {
@@ -675,8 +691,8 @@ public final class KhoaToolsScreen extends Screen {
 				int hy = listTop - (int) scroll + Math.round(pos[1]);
 				if (hy + HEADER_H >= listTop && hy <= listBottom) {
 					int tw = this.font.width(p.label());
-					g.text(this.font, p.label(), frameX + 2, hy + 2, GuiAnim.fade(0xFFFFCC33, top));
-					g.fill(frameX + tw + 8, hy + 6, frameX + frameW, hy + 7, GuiAnim.fade(0x60FFFFFF, top));
+					g.text(this.font, p.label(), frameX + 2, hy + 2, GuiAnim.fade(theme.header, top));
+					g.fill(frameX + tw + 8, hy + 6, frameX + frameW, hy + 7, GuiAnim.fade(theme.headerLine, top));
 				}
 			}
 		}
@@ -731,8 +747,8 @@ public final class KhoaToolsScreen extends Screen {
 		int barY = listTop + (int) ((trackH - barH) * (scrub ? scrubFrac : Math.min(1.0, scroll / max)));
 		int x = barX();
 		boolean hot = dragBar || inside(mouseX, mouseY, x - 3, listTop, BAR_W + 8, trackH);
-		g.fill(x, listTop, x + BAR_W, listBottom, 0x60000000);
-		g.fill(x, barY, x + BAR_W, barY + barH, scrub ? 0xE0FFD866 : hot ? 0xE0DDDDDD : 0xC0AAAAAA);
+		g.fill(x, listTop, x + BAR_W, listBottom, theme.scrollTrack);
+		g.fill(x, barY, x + BAR_W, barY + barH, scrub ? 0xE0FFD866 : hot ? 0xE0DDDDDD : theme.scrollThumb);
 		if (!scrub) {
 			return;
 		}
@@ -810,49 +826,49 @@ public final class KhoaToolsScreen extends Screen {
 		boolean active = card.active().getAsBoolean();
 		boolean inList = mouseY >= listTop && mouseY < listBottom;
 		boolean hover = e >= 1 && inList && inside(mouseX, mouseY, x, y, cw, ch);
-		g.fill(x, y, x + cw, y + ch, GuiAnim.fade(active ? (hover ? BG_ACTIVE_HOVER : BG_ACTIVE) : (hover ? BG_HOVER : BG_NORMAL), e));
-		border(g, x, y, x + cw, y + ch, GuiAnim.fade(active ? COL_GREEN : BORDER, e));
+		g.fill(x, y, x + cw, y + ch, GuiAnim.fade(active ? (hover ? theme.cardActiveHover : theme.cardActive) : (hover ? theme.cardHover : theme.card), e));
+		theme.paintCard(g, x, y, cw, ch, e);
+		border(g, x, y, x + cw, y + ch, GuiAnim.fade(active ? theme.outlineActive : theme.outline, e));
 
 		int bw = configButtonW(cw);
 		int bh = Math.min(ch - 10, 20);
 		int bx = x + cw - bw - 5;
 		int by = y + (ch - bh) / 2;
 		boolean overButton = e >= 1 && inList && inside(mouseX, mouseY, bx, by, bw, bh);
-		g.fill(bx, by, bx + bw, by + bh, GuiAnim.fade(overButton ? 0xC0505050 : 0xA0202020, e));
-		border(g, bx, by, bx + bw, by + bh, GuiAnim.fade(overButton ? COL_TEXT : 0xFF777777, e));
-		g.centeredText(this.font, "Config", bx + bw / 2, by + (bh - 8) / 2, GuiAnim.fade(COL_TEXT, e));
+		g.fill(bx, by, bx + bw, by + bh, GuiAnim.fade(overButton ? theme.buttonHover : theme.button, e));
+		border(g, bx, by, bx + bw, by + bh, GuiAnim.fade(overButton ? theme.buttonOutlineHover : theme.buttonOutline, e));
+		g.centeredText(this.font, "Config", bx + bw / 2, by + (bh - 8) / 2, GuiAnim.fade(theme.buttonText, e));
 
 		int textX = x + 8;
 		if (isPinned) {
-			drawPin(g, x + 4, y + 3, GuiAnim.fade(0xFFFFCC33, e));
+			drawPin(g, x + 4, y + 3, GuiAnim.fade(theme.pin, e));
 			textX = x + 16;
 		} else if (hover && (InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))) {
 			drawPin(g, x + 4, y + 3, GuiAnim.fade(0x80FFFFFF, e)); // Shift + click would pin it
 			textX = x + 16;
 		}
 		String name = this.font.plainSubstrByWidth(card.name(), bx - textX - 6);
-		g.text(this.font, name, textX, y + (ch - 8) / 2, GuiAnim.fade(COL_TEXT, e));
+		g.text(this.font, name, textX, y + (ch - 8) / 2, GuiAnim.fade(theme.text, e));
 	}
 
 	private void renderConfig(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		boolean overBack = inside(mouseX, mouseY, frameX, TAB_Y, 60, TAB_H);
-		g.fill(frameX, TAB_Y, frameX + 60, TAB_Y + TAB_H, overBack ? 0xC0505050 : 0xA0202020);
-		border(g, frameX, TAB_Y, frameX + 60, TAB_Y + TAB_H, overBack ? COL_TEXT : 0xFF777777);
-		g.centeredText(this.font, "< Back", frameX + 30, TAB_Y + (TAB_H - 8) / 2, COL_TEXT);
-		g.text(this.font, configCard.name(), frameX + 70, TAB_Y + (TAB_H - 8) / 2, configCard.active().getAsBoolean() ? COL_GREEN : COL_TEXT);
+		g.fill(frameX, TAB_Y, frameX + 60, TAB_Y + TAB_H, overBack ? theme.buttonHover : theme.button);
+		border(g, frameX, TAB_Y, frameX + 60, TAB_Y + TAB_H, overBack ? theme.buttonOutlineHover : theme.buttonOutline);
+		g.centeredText(this.font, "< Back", frameX + 30, TAB_Y + (TAB_H - 8) / 2, theme.buttonText);
+		g.text(this.font, configCard.name(), frameX + 70, TAB_Y + (TAB_H - 8) / 2, configCard.active().getAsBoolean() ? theme.accent : theme.text);
 
 		int y = TAB_Y + TAB_H + 12;
 		for (FormattedCharSequence line : this.font.split(Component.literal(configCard.description()), frameW)) {
-			g.text(this.font, line, frameX, y, COL_DIM);
+			g.text(this.font, line, frameX, y, theme.textDim);
 			y += 11;
 		}
 
 		g.enableScissor(0, cfgTop, this.width, this.height);
 		for (Row row : rows) {
 			Setting s = row.setting();
-			g.fill(frameX, row.y(), frameX + frameW, row.y() + row.height(), 0x90101010);
-			border(g, frameX, row.y(), frameX + frameW, row.y() + row.height(), BORDER);
-			g.text(this.font, s.label, frameX + 8, row.y() + 6, COL_TEXT);
+			rowBox(g, row.y(), row.height());
+			g.text(this.font, s.label, frameX + 8, row.y() + 6, theme.text);
 			int controlX = frameX + frameW - 128;
 			int labelW = controlX - frameX - 24;
 			int dy = row.y() + 18;
@@ -861,46 +877,53 @@ public final class KhoaToolsScreen extends Screen {
 				if (shown++ == 3) {
 					break;
 				}
-				g.text(this.font, line, frameX + 8, dy, COL_DIM);
+				g.text(this.font, line, frameX + 8, dy, theme.textDim);
 				dy += 11;
+			}
+			if (s.type == Setting.Type.COLOR) {
+				int bx = controlX;
+				int by = row.y() + (row.height() - 18) / 2;
+				checker(g, bx, by, 18, 18);
+				g.fill(bx, by, bx + 18, by + 18, s.getColor());
+				border(g, bx, by, bx + 18, by + 18, picking == row ? theme.text : theme.outline);
 			}
 			if (s.type == Setting.Type.BOOL) {
 				int bx = frameX + frameW - 8 - 16;
 				int by = row.y() + (row.height() - 16) / 2;
 				boolean on = s.getBool();
 				g.fill(bx, by, bx + 16, by + 16, 0xA0000000);
-				border(g, bx, by, bx + 16, by + 16, on ? COL_GREEN : 0xFF999999);
+				border(g, bx, by, bx + 16, by + 16, on ? theme.accent : 0xFF999999);
 				if (on) {
-					g.fill(bx + 4, by + 4, bx + 12, by + 12, COL_GREEN);
+					g.fill(bx + 4, by + 4, bx + 12, by + 12, theme.accent);
 				}
 			} else if (s.type == Setting.Type.PAIR) {
-				g.text(this.font, s.labelA, controlX, row.y() + 6, COL_DIM);
-				g.text(this.font, s.labelB, controlX + 64, row.y() + 6, COL_DIM);
+				g.text(this.font, s.labelA, controlX, row.y() + 6, theme.textDim);
+				g.text(this.font, s.labelB, controlX + 64, row.y() + 6, theme.textDim);
 			} else if (s.type == Setting.Type.KEYBIND) {
 				int bx = frameX + frameW - 128;
 				int by = row.y() + (row.height() - 18) / 2;
 				boolean waiting = waitingRow == row;
 				boolean hover = inside(mouseX, mouseY, bx, by, 120, 18);
-				g.fill(bx, by, bx + 120, by + 18, waiting ? 0xA0806010 : (hover ? BG_HOVER : BG_NORMAL));
-				border(g, bx, by, bx + 120, by + 18, waiting ? 0xFFFFCC33 : BORDER);
+				g.fill(bx, by, bx + 120, by + 18, waiting ? 0xA0806010 : (hover ? theme.cardHover : theme.card));
+				border(g, bx, by, bx + 120, by + 18, waiting ? 0xFFFFCC33 : theme.outline);
 				String text = waiting ? "[ Waiting ]" : "[ " + KhoaKeybinds.keyName(s.getInt()) + " ]";
-				g.text(this.font, text, bx + (120 - this.font.width(text)) / 2, by + 5, COL_TEXT);
+				g.text(this.font, text, bx + (120 - this.font.width(text)) / 2, by + 5, theme.text);
 			} else if (s.type == Setting.Type.ACTION || s.type == Setting.Type.CHOICE || s.type == Setting.Type.DROPDOWN
 				|| s.type == Setting.Type.ITEM_LIST) {
 				int bx = frameX + frameW - 128;
 				int by = row.y() + (row.height() - 18) / 2;
 				boolean dropdown = s.type == Setting.Type.DROPDOWN;
 				boolean hover = inside(mouseX, mouseY, bx, by, 120, 18) && (openDropdown == null || openDropdown == row);
-				g.fill(bx, by, bx + 120, by + 18, hover || (dropdown && openDropdown == row) ? BG_HOVER : BG_NORMAL);
-				border(g, bx, by, bx + 120, by + 18, dropdown && openDropdown == row ? COL_TEXT : BORDER);
+				g.fill(bx, by, bx + 120, by + 18, hover || (dropdown && openDropdown == row) ? theme.cardHover : theme.card);
+				border(g, bx, by, bx + 120, by + 18, dropdown && openDropdown == row ? theme.text : theme.outline);
 				String text = s.type == Setting.Type.ACTION ? s.getString()
 					: s.type == Setting.Type.ITEM_LIST ? "Edit list (" + s.getList().size() + ")" : s.options.get(s.getChoice());
 				if (dropdown) {
 					text = this.font.plainSubstrByWidth(text, 120 - 22);
-					g.text(this.font, text, bx + 6, by + 5, COL_TEXT);
-					g.text(this.font, openDropdown == row ? "^" : "v", bx + 120 - 12, by + 5, COL_DIM);
+					g.text(this.font, text, bx + 6, by + 5, theme.text);
+					g.text(this.font, openDropdown == row ? "^" : "v", bx + 120 - 12, by + 5, theme.textDim);
 				} else {
-					g.text(this.font, text, bx + (120 - this.font.width(text)) / 2, by + 5, COL_TEXT);
+					g.text(this.font, text, bx + (120 - this.font.width(text)) / 2, by + 5, theme.text);
 				}
 			}
 		}
@@ -913,8 +936,8 @@ public final class KhoaToolsScreen extends Screen {
 			int barH = Math.max(20, (int) (trackH * (double) trackH / (trackH + max)));
 			int barY = cfgTop + (int) ((trackH - barH) * configScroll / max);
 			int bx = frameX + frameW + 3;
-			g.fill(bx, cfgTop, bx + 3, cfgTop + trackH, 0x60000000);
-			g.fill(bx, barY, bx + 3, barY + barH, 0xC0AAAAAA);
+			g.fill(bx, cfgTop, bx + 3, cfgTop + trackH, theme.scrollTrack);
+			g.fill(bx, barY, bx + 3, barY + barH, theme.scrollThumb);
 		}
 	}
 
@@ -936,16 +959,16 @@ public final class KhoaToolsScreen extends Screen {
 	private void renderDropdownList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		Setting s = openDropdown.setting();
 		int[] r = dropdownRect(openDropdown);
-		g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xF0101010);
-		border(g, r[0], r[1], r[0] + r[2], r[1] + r[3], COL_TEXT);
+		g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], theme.popup);
+		border(g, r[0], r[1], r[0] + r[2], r[1] + r[3], theme.text);
 		for (int i = 0; i < s.options.size(); i++) {
 			int iy = r[1] + 1 + i * DROPDOWN_ITEM_H;
 			boolean hover = inside(mouseX, mouseY, r[0] + 1, iy, r[2] - 2, DROPDOWN_ITEM_H);
 			if (hover) {
-				g.fill(r[0] + 1, iy, r[0] + r[2] - 1, iy + DROPDOWN_ITEM_H, 0xFF404040);
+				g.fill(r[0] + 1, iy, r[0] + r[2] - 1, iy + DROPDOWN_ITEM_H, theme.popupHover);
 			}
 			g.text(this.font, this.font.plainSubstrByWidth(s.options.get(i), r[2] - 12), r[0] + 6, iy + 4,
-				i == s.getChoice() ? COL_GREEN : COL_TEXT);
+				i == s.getChoice() ? theme.accent : theme.text);
 		}
 	}
 
@@ -961,6 +984,7 @@ public final class KhoaToolsScreen extends Screen {
 			int index = (int) ((my - (r[1] + 1)) / DROPDOWN_ITEM_H);
 			if (index >= 0 && index < row.setting().options.size()) {
 				row.setting().setChoice(index);
+				refreshRows();
 			}
 		}
 		return true;
@@ -968,25 +992,161 @@ public final class KhoaToolsScreen extends Screen {
 
 	private void renderCommandRow(GuiGraphicsExtractor g) {
 		int h = 30;
-		g.fill(frameX, commandY, frameX + frameW, commandY + h, 0x90101010);
-		border(g, frameX, commandY, frameX + frameW, commandY + h, BORDER);
-		g.text(this.font, "Command", frameX + 8, commandY + 6, COL_TEXT);
-		g.text(this.font, "Extra /command, same arguments. Several: separate with spaces.", frameX + 8, commandY + 18, COL_DIM);
+		rowBox(g, commandY, h);
+		g.text(this.font, "Command", frameX + 8, commandY + 6, theme.text);
+		g.text(this.font, "Extra /command, same arguments. Several: separate with spaces.", frameX + 8, commandY + 18, theme.textDim);
 	}
 
 	private void renderKeybindRow(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		int h = 30;
-		g.fill(frameX, keybindY, frameX + frameW, keybindY + h, 0x90101010);
-		border(g, frameX, keybindY, frameX + frameW, keybindY + h, BORDER);
-		g.text(this.font, "Keybind", frameX + 8, keybindY + 6, COL_TEXT);
-		g.text(this.font, "Key that runs / toggles this feature. Esc while waiting = None.", frameX + 8, keybindY + 18, COL_DIM);
+		rowBox(g, keybindY, h);
+		g.text(this.font, "Keybind", frameX + 8, keybindY + 6, theme.text);
+		g.text(this.font, "Key that runs / toggles this feature. Esc while waiting = None.", frameX + 8, keybindY + 18, theme.textDim);
 		int bx = frameX + frameW - 128;
 		int by = keybindY + (h - 18) / 2;
 		boolean hover = inside(mouseX, mouseY, bx, by, 120, 18);
-		g.fill(bx, by, bx + 120, by + 18, waitingKey ? 0xA0806010 : (hover ? BG_HOVER : BG_NORMAL));
-		border(g, bx, by, bx + 120, by + 18, waitingKey ? 0xFFFFCC33 : BORDER);
+		g.fill(bx, by, bx + 120, by + 18, waitingKey ? 0xA0806010 : (hover ? theme.cardHover : theme.card));
+		border(g, bx, by, bx + 120, by + 18, waitingKey ? 0xFFFFCC33 : theme.outline);
 		String text = waitingKey ? "[ Waiting ]" : "[ " + KhoaKeybinds.keyName(KhoaKeybinds.get(configCard.id())) + " ]";
-		g.text(this.font, text, bx + (120 - this.font.width(text)) / 2, by + 5, COL_TEXT);
+		g.text(this.font, text, bx + (120 - this.font.width(text)) / 2, by + 5, theme.text);
+	}
+
+	private void rowBox(GuiGraphicsExtractor g, int y, int h) {
+		g.fill(frameX, y, frameX + frameW, y + h, theme.card);
+		theme.paintCard(g, frameX, y, frameW, h, 1F);
+		border(g, frameX, y, frameX + frameW, y + h, theme.outline);
+	}
+
+	/** Rows that depend on another row (or show a value another row changed) are built again. */
+	private void refreshRows() {
+		if (configCard != null && this.minecraft.gui.screen() == this
+			&& configCard.settings().stream().anyMatch(s -> s.isConditional() || s.type == Setting.Type.COLOR)) {
+			this.rebuildWidgets();
+		}
+	}
+
+	// ------------------------------------------------------------------ colour picker
+
+	private static final int PICK_SIZE = 100;
+	private static final int PICK_BAR = 10;
+	private static final int PICK_PAD = 6;
+
+	/** COLOR row whose picker is open (null = none). */
+	private Row picking;
+	/** What the mouse is dragging: 0 = saturation / brightness square, 1 = hue bar, 2 = alpha bar, -1 = nothing. */
+	private int pickerDrag = -1;
+	private float hue;
+	private float saturation;
+	private float brightness;
+	private int alpha;
+
+	private void openColorPicker(Row row) {
+		picking = row;
+		int argb = row.setting().getColor();
+		float[] hsb = java.awt.Color.RGBtoHSB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, null);
+		hue = hsb[0];
+		saturation = hsb[1];
+		brightness = hsb[2];
+		alpha = argb >>> 24;
+	}
+
+	/** x, y, w, h of the picker popup: under the row's swatch, or above it when there is no room below. */
+	private int[] pickerRect() {
+		int w = PICK_SIZE + 2 * (PICK_BAR + PICK_PAD) + 2 * PICK_PAD;
+		int h = PICK_SIZE + 2 * PICK_PAD;
+		int x = Math.min(frameX + frameW - 128, this.width - w - 2);
+		int by = picking.y() + (picking.height() - 18) / 2;
+		int y = by + 20;
+		if (y + h > this.height - 2) {
+			y = Math.max(2, by - h - 2);
+		}
+		return new int[] { x, y, w, h };
+	}
+
+	private void renderColorPicker(GuiGraphicsExtractor g) {
+		int[] r = pickerRect();
+		g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], theme.popup | 0xF0000000);
+		border(g, r[0], r[1], r[0] + r[2], r[1] + r[3], theme.text);
+		int sx = r[0] + PICK_PAD;
+		int sy = r[1] + PICK_PAD;
+		for (int i = 0; i < PICK_SIZE; i++) { // one column per saturation, shaded from full brightness down to black
+			int top = 0xFF000000 | java.awt.Color.HSBtoRGB(hue, i / (PICK_SIZE - 1F), 1F);
+			g.fillGradient(sx + i, sy, sx + i + 1, sy + PICK_SIZE, top, 0xFF000000);
+		}
+		int hx = sx + PICK_SIZE + PICK_PAD;
+		int ax = hx + PICK_BAR + PICK_PAD;
+		checker(g, ax, sy, PICK_BAR, PICK_SIZE);
+		int rgb = java.awt.Color.HSBtoRGB(hue, saturation, brightness) & 0xFFFFFF;
+		for (int i = 0; i < PICK_SIZE; i++) {
+			g.fill(hx, sy + i, hx + PICK_BAR, sy + i + 1, 0xFF000000 | java.awt.Color.HSBtoRGB(i / (PICK_SIZE - 1F), 1F, 1F));
+			int a = Math.round(255 * (1 - i / (PICK_SIZE - 1F)));
+			g.fill(ax, sy + i, ax + PICK_BAR, sy + i + 1, (a << 24) | rgb);
+		}
+		int cx = sx + Math.round(saturation * (PICK_SIZE - 1));
+		int cy = sy + Math.round((1 - brightness) * (PICK_SIZE - 1));
+		border(g, cx - 3, cy - 3, cx + 4, cy + 4, 0xFF000000);
+		border(g, cx - 2, cy - 2, cx + 3, cy + 3, 0xFFFFFFFF);
+		int hueY = sy + Math.round(hue * (PICK_SIZE - 1));
+		border(g, hx - 1, hueY - 1, hx + PICK_BAR + 1, hueY + 2, 0xFFFFFFFF);
+		int alphaY = sy + Math.round((1 - alpha / 255F) * (PICK_SIZE - 1));
+		border(g, ax - 1, alphaY - 1, ax + PICK_BAR + 1, alphaY + 2, 0xFFFFFFFF);
+	}
+
+	/** Click while the picker is open: inside = change the colour (and start dragging), outside = close. Always consumed. */
+	private boolean clickColorPicker(double mx, double my) {
+		int[] r = pickerRect();
+		if (!inside(mx, my, r[0], r[1], r[2], r[3])) {
+			picking = null;
+			return true;
+		}
+		int sx = r[0] + PICK_PAD;
+		int hx = sx + PICK_SIZE + PICK_PAD;
+		int ax = hx + PICK_BAR + PICK_PAD;
+		pickerDrag = mx >= ax - 2 ? 2 : mx >= hx - 2 ? 1 : 0;
+		dragColorPicker(mx, my);
+		return true;
+	}
+
+	private void dragColorPicker(double mx, double my) {
+		int[] r = pickerRect();
+		float fx = (float) Math.max(0, Math.min(1, (mx - r[0] - PICK_PAD) / (PICK_SIZE - 1)));
+		float fy = (float) Math.max(0, Math.min(1, (my - r[1] - PICK_PAD) / (PICK_SIZE - 1)));
+		if (pickerDrag == 0) {
+			saturation = fx;
+			brightness = 1 - fy;
+		} else if (pickerDrag == 1) {
+			hue = fy;
+		} else {
+			alpha = Math.round(255 * (1 - fy));
+		}
+		int argb = (alpha << 24) | (java.awt.Color.HSBtoRGB(hue, saturation, brightness) & 0xFFFFFF);
+		picking.setting().setColor(argb);
+		picking.box().setValue(hex(argb));
+	}
+
+	private static void checker(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		for (int i = 0; i < w; i += 5) {
+			for (int j = 0; j < h; j += 5) {
+				g.fill(x + i, y + j, x + Math.min(w, i + 5), y + Math.min(h, j + 5), (i + j) % 10 == 0 ? 0xFF999999 : 0xFF666666);
+			}
+		}
+	}
+
+	private static String hex(int argb) {
+		return String.format(Locale.ROOT, "#%08X", argb);
+	}
+
+	/** "#RRGGBB" (opaque) or "#AARRGGBB", the # is optional; null while incomplete or not hex. */
+	private static Integer parseHex(String text) {
+		String t = text.trim();
+		if (t.startsWith("#")) {
+			t = t.substring(1);
+		}
+		if (!t.matches("[0-9a-fA-F]{6}|[0-9a-fA-F]{8}")) {
+			return null;
+		}
+		int value = (int) Long.parseLong(t, 16);
+		return t.length() == 6 ? value | 0xFF000000 : value;
 	}
 
 	// ------------------------------------------------------------------ input
@@ -995,6 +1155,9 @@ public final class KhoaToolsScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (configCard != null && openDropdown != null) {
 			return clickOpenDropdown(event.x(), event.y(), event.button());
+		}
+		if (configCard != null && picking != null) {
+			return clickColorPicker(event.x(), event.y());
 		}
 		if (super.mouseClicked(event, doubleClick)) { // an EditBox took it (focus + caret)
 			return true;
@@ -1100,11 +1263,18 @@ public final class KhoaToolsScreen extends Screen {
 			return true;
 		}
 		for (Row row : rows) {
+			if (row.setting().type == Setting.Type.COLOR && inside(mx, my, frameX + frameW - 128, row.y() + (row.height() - 18) / 2, 18, 18)) {
+				openColorPicker(row);
+				return true;
+			}
+		}
+		for (Row row : rows) {
 			if ((row.setting().type == Setting.Type.ACTION || row.setting().type == Setting.Type.CHOICE
 				|| row.setting().type == Setting.Type.DROPDOWN || row.setting().type == Setting.Type.ITEM_LIST)
 				&& inside(mx, my, frameX + frameW - 128, row.y() + (row.height() - 18) / 2, 120, 18)) {
 				if (row.setting().type == Setting.Type.ACTION) {
 					row.setting().run();
+					refreshRows();
 				} else if (row.setting().type == Setting.Type.ITEM_LIST) {
 					commitInts(true);
 					commitCommand();
@@ -1124,6 +1294,7 @@ public final class KhoaToolsScreen extends Screen {
 			if (row.setting().type == Setting.Type.BOOL
 				&& inside(mx, my, frameX, row.y(), frameW, row.height())) {
 				row.setting().setBool(!row.setting().getBool());
+				refreshRows();
 				return true;
 			}
 		}
@@ -1219,6 +1390,10 @@ public final class KhoaToolsScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (pickerDrag >= 0 && picking != null) {
+			dragColorPicker(event.x(), event.y());
+			return true;
+		}
 		if (dragBar && configCard == null) {
 			moveBar(event.y());
 			return true;
@@ -1228,6 +1403,10 @@ public final class KhoaToolsScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		if (pickerDrag >= 0) {
+			pickerDrag = -1;
+			return true;
+		}
 		if (dragBar) {
 			dragBar = false;
 			scrub = false;
@@ -1242,7 +1421,7 @@ public final class KhoaToolsScreen extends Screen {
 			scroll = Math.max(0, Math.min(scroll - scrollY * 24, maxScroll()));
 			return true;
 		}
-		if (openDropdown == null) {
+		if (openDropdown == null && picking == null) {
 			double next = Math.max(0, Math.min(configScroll - scrollY * 24, maxConfigScroll()));
 			if (next != configScroll) {
 				configScroll = next;
@@ -1274,9 +1453,10 @@ public final class KhoaToolsScreen extends Screen {
 		g.fill(x2 - 1, y1, x2, y2, color);
 	}
 
-	/** The world stays visible and keeps running: no dim, no blur, no menu background. */
+	/** The world keeps running: no dim, no blur, no menu background, only what the theme paints. */
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		KhoaGuiTheme.current().paintBackground(graphics, this.width, this.height, frameX, frameW, GuiAnim.topBar(elapsed()));
 	}
 
 	@Override

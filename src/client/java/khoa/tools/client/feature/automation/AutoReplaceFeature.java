@@ -29,6 +29,11 @@ public final class AutoReplaceFeature extends ToggleFeature {
 	private int watchTicks;
 
 	@Override
+	public void onConfigReload() {
+		BLOCK.reload();
+	}
+
+	@Override
 	public String id() {
 		return ID;
 	}

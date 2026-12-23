@@ -49,6 +49,8 @@ final class WaypointEditScreen extends Screen {
 	private EditBox hexBox;
 	private EditBox[] cornerOne = new EditBox[3];
 	private boolean syncing;
+	private boolean temporary;
+	private boolean focusCoords;
 	private boolean dropdownOpen;
 	private int drag = -1;
 	private Button cancelButton;
@@ -80,6 +82,7 @@ final class WaypointEditScreen extends Screen {
 		this.dimensionOverride = dimension;
 		Minecraft mc = Minecraft.getInstance();
 		if (editing != null) {
+			temporary = editing.temporary;
 			name = editing.name;
 			area = editing.isArea();
 			px = editing.x;
@@ -96,6 +99,16 @@ final class WaypointEditScreen extends Screen {
 			pz = start.getZ();
 			rgb = WaypointColors.pick(mc, start);
 		}
+	}
+
+	WaypointEditScreen temporary() {
+		temporary = true;
+		name = "Temporary";
+		return this;
+	}
+
+	void focusCoordinates() {
+		focusCoords = true;
 	}
 
 	WaypointEditScreen openedByKey(int key) {
@@ -175,7 +188,11 @@ final class WaypointEditScreen extends Screen {
 			.bounds(left, top + 176, half, BAR_H).build());
 		cancelButton = this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> onClose())
 			.bounds(left + half + 4, top + 176, leftW + 16 + rightW - half - 4, BAR_H).build());
-		if (editing == null) {
+		if (focusCoords && !area && cornerOne[0] != null) {
+			this.setInitialFocus(cornerOne[0]);
+			cornerOne[0].setCursorPosition(0);
+			cornerOne[0].setHighlightPos(cornerOne[0].getValue().length());
+		} else if (editing == null) {
 			this.setInitialFocus(nameBox);
 		}
 	}
@@ -225,7 +242,8 @@ final class WaypointEditScreen extends Screen {
 
 	/** True when the text was 2 or 3 numbers and went into the X Y Z boxes. */
 	private boolean pasteCoordinates(String text) {
-		int[] v = khoa.api.chat.ChatCoordinates.parse(text);
+		int[] v = WaypointCoordinates.parse(text, Minecraft.getInstance());
+		if (v == null) v = khoa.api.chat.ChatCoordinates.parse(text);
 		if (v == null || cornerOne[0] == null) {
 			return false;
 		}
@@ -304,6 +322,7 @@ final class WaypointEditScreen extends Screen {
 		} else {
 			w.setRegions(List.of(new int[] { px, py, pz, px, py, pz }));
 		}
+		w.temporary = temporary;
 		w.rgb = rgb;
 		w.modified = now;
 		if (editing == null) {

@@ -1,10 +1,9 @@
 package khoa.tools.client.feature.automation;
 
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 /**
- * Keeps the sprint key held, so you sprint whenever the game allows it (moving forward, not sneaking, enough hunger, not blind,
+ * Sets the sprint input every tick (hold and toggle sprint mode alike), so you sprint whenever the game allows it (moving forward, not sneaking, enough hunger, not blind,
  * not using an item) and releasing your own sprint key cannot stop it. Turn the card off to go back to normal.
  */
 public final class AutoSprintFeature extends ToggleFeature {
@@ -24,36 +23,19 @@ public final class AutoSprintFeature extends ToggleFeature {
 			+ "Vanilla rules still apply: sneaking, low hunger, blindness or using an item stop the sprint. Click the card to turn it on/off.";
 	}
 
-	/** Before the game turns the keys into movement, so the sprint is part of this tick's input. */
-	@Override
-	protected boolean atStart() {
-		return true;
+	private static AutoSprintFeature instance;
+
+	public AutoSprintFeature() {
+		instance = this;
 	}
 
-	@Override
-	protected void onToggle(Minecraft mc, boolean now) {
-		if (!now) {
-			release(mc);
-		}
+	/** Read by {@code AutoSprintInputMixin} every tick; works for both hold and toggle sprint mode. */
+	public static boolean isOn() {
+		return instance != null && instance.on;
 	}
 
 	@Override
 	protected void tick(Minecraft mc) {
-		// In "toggle sprint" mode every setDown(true) FLIPS the key, so press only when it is not down yet.
-		if (mc.player != null && !mc.options.keySprint.isDown()) {
-			mc.options.keySprint.setDown(true);
-		}
-	}
-
-	/** Lets go of the key the way the player would: a press un-latches the toggle key, setDown(false) releases the hold key. */
-	private static void release(Minecraft mc) {
-		KeyMapping key = mc.options.keySprint;
-		boolean toggle = mc.options.toggleSprint().get();
-		if (key.isDown()) {
-			key.setDown(toggle);
-		}
-		if (!toggle) {
-			KeyMapping.setAll(); // hand the key back to the real keyboard state
-		}
+		// Nothing per tick: AutoSprintInputMixin sets the sprint bit of the input while the card is on.
 	}
 }

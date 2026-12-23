@@ -17,7 +17,7 @@ import java.util.function.Supplier;
  */
 public final class Setting {
 	public enum Type {
-		BOOL, INT, STRING, ACTION, DECIMAL, CHOICE, SLIDER, PAIR, TEXT, DROPDOWN, ITEM_LIST, KEYBIND
+		BOOL, INT, STRING, ACTION, DECIMAL, CHOICE, SLIDER, PAIR, TEXT, DROPDOWN, ITEM_LIST, KEYBIND, COLOR
 	}
 
 	public final String key;
@@ -61,11 +61,45 @@ public final class Setting {
 	private BooleanSupplier pickerToggleGet;
 	private Consumer<Boolean> pickerToggleSet;
 
+	/** When set, the row is only shown while this is true. */
+	private BooleanSupplier visible;
+
 	private Setting(String key, String label, String description, Type type) {
 		this.key = key;
 		this.label = label;
 		this.description = description;
 		this.type = type;
+	}
+
+	/** An ARGB colour: hex box ("#RRGGBB" or "#AARRGGBB") plus a swatch that opens a colour picker. */
+	public static Setting color(String key, String label, String description, IntSupplier get, IntConsumer set) {
+		Setting s = new Setting(key, label, description, Type.COLOR);
+		s.intGet = get;
+		s.intSet = set;
+		return s;
+	}
+
+	/** Shows the row only while {@code condition} is true. Returns this setting. */
+	public Setting visibleWhen(BooleanSupplier condition) {
+		this.visible = condition;
+		return this;
+	}
+
+	public boolean isVisible() {
+		return visible == null || visible.getAsBoolean();
+	}
+
+	/** True when changing another row can change what this row shows. */
+	public boolean isConditional() {
+		return visible != null;
+	}
+
+	public int getColor() {
+		return intGet.getAsInt();
+	}
+
+	public void setColor(int argb) {
+		intSet.accept(argb);
 	}
 
 	public static Setting bool(String key, String label, String description, BooleanSupplier get, Consumer<Boolean> set) {

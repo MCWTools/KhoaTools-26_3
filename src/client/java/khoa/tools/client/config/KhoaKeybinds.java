@@ -61,6 +61,11 @@ public final class KhoaKeybinds {
 		return subKeys;
 	}
 
+	/** Drops the cached feature hotkeys; they are read again from the config. */
+	public static void reload() {
+		KEYS.clear();
+	}
+
 	public static int get(String featureId) {
 		return KEYS.computeIfAbsent(featureId, id -> KhoaConfig.getInt(id, "keybind", NONE));
 	}

@@ -113,6 +113,16 @@ public final class KhoaControls {
 		}
 	}
 
+	/** Re-reads config/khoatools-controls.json; held keys are released first. */
+	public static synchronized void reload() {
+		ACTIVE.forEach(s -> s.mapping().setDown(false));
+		ACTIVE.clear();
+		ACTIVE_COUNT.clear();
+		DATA.clear();
+		loaded = false;
+		ensureLoaded();
+	}
+
 	private static synchronized void save() {
 		JsonObject root = new JsonObject();
 		for (Map.Entry<String, Entry> e : DATA.entrySet()) {

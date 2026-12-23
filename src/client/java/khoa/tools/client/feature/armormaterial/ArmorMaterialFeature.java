@@ -138,6 +138,11 @@ public final class ArmorMaterialFeature implements KhoaFeature {
 	}
 
 	@Override
+	public void onConfigReload() {
+		onInit(); // only reads the config
+	}
+
+	@Override
 	public void onInit() {
 		for (EquipmentSlot slot : SLOTS) {
 			CHOSEN.put(slot, load(slot));

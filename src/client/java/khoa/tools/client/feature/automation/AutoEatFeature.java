@@ -37,6 +37,11 @@ public final class AutoEatFeature extends ToggleFeature {
 	private static int idleTicks;
 
 	@Override
+	public void onConfigReload() {
+		FOODS.reload();
+	}
+
+	@Override
 	public String id() {
 		return ID;
 	}

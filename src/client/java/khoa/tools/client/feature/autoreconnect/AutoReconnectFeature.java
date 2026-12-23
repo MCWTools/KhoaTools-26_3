@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.multiplayer.ServerData;
@@ -24,6 +25,13 @@ public final class AutoReconnectFeature implements KhoaFeature {
 	private static ServerData last;
 	private static int wait = -1;
 	private static int total = 1;
+
+	/** PolyPlus (OneClient) swaps the vanilla screen for its own one, which does not extend DisconnectedScreen. */
+	private static final String POLYPLUS_SCREEN = "org.polyfrost.polyplus.client.gui.screens.connection.DisconnectedShellScreen";
+
+	private static boolean isDisconnected(Screen screen) {
+		return screen instanceof DisconnectedScreen || screen != null && screen.getClass().getName().equals(POLYPLUS_SCREEN);
+	}
 
 	@Override
 	public String id() {
@@ -69,7 +77,7 @@ public final class AutoReconnectFeature implements KhoaFeature {
 	public void onInit() {
 		// Countdown on the Disconnected screen: "Auto reconnect in 5s" ... 1s, with a progress bar.
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
-			if (screen instanceof DisconnectedScreen) {
+			if (isDisconnected(screen)) {
 				ScreenEvents.afterExtract(screen).register((scr, g, mouseX, mouseY, partial) -> {
 					if (!on || last == null || wait < 0) {
 						return;
@@ -88,12 +96,14 @@ public final class AutoReconnectFeature implements KhoaFeature {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-			if (mc.level != null && mc.getCurrentServer() != null) {
-				last = mc.getCurrentServer(); // remembered even while the feature is off
+			ServerData current = mc.getCurrentServer();
+			if (mc.level != null && current != null) {
+				// Keep a snapshot; launchers / server-transfer mods can mutate Minecraft's live ServerData object.
+				last = new ServerData(current.name, current.ip, current.type());
 				wait = -1;
 				return;
 			}
-			if (!on || last == null || !(mc.gui.screen() instanceof DisconnectedScreen)) {
+			if (!on || last == null || !isDisconnected(mc.gui.screen())) {
 				wait = -1;
 				return;
 			}

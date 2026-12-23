@@ -17,6 +17,11 @@ public final class AutoDropFeature extends ToggleFeature {
 	private int cooldown;
 
 	@Override
+	public void onConfigReload() {
+		ITEMS.reload();
+	}
+
+	@Override
 	public String id() {
 		return ID;
 	}

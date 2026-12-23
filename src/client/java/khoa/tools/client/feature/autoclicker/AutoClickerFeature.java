@@ -7,16 +7,20 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 
 import khoa.tools.client.config.KhoaConfig;
 import khoa.tools.client.feature.camlock.CamLockFeature;
 import khoa.tools.client.feature.KhoaFeature;
+import khoa.tools.client.gui.KhoaToolsScreen;
 import khoa.tools.client.mixin.KeyMappingAccessor;
+import khoa.tools.client.mixin.MinecraftClickInvoker;
 import khoa.tools.setting.Setting;
 
 /**
- * Clicks Attack or Use on a timer. With the Cam Lock option it also locks the camera where you look when it starts. Stays on after you leave/rejoin a server; pauses while a screen is open.
+ * Clicks Attack or Use on a timer. With the Cam Lock option it also locks the camera where you look when it starts. Stays on after you leave/rejoin a server; pauses while a screen is open (except the Esc and KhoaTools menus, see the menu_click option).
  * Timing uses System.nanoTime() in milliseconds, not game ticks. Clicks and key presses are still handed to the game once per client tick,
  * so an interval below 50 ms sends several clicks in the same tick to keep the rate.
  * Hold time 0 = single click. With a hold time, the key is held first and the interval only starts counting after the release.
@@ -36,6 +40,8 @@ public final class AutoClickerFeature implements KhoaFeature {
 	/** True when this clicker (not the player) turned Cam Lock on, so it also turns it off. */
 	private static boolean ownsCamLock;
 	private static final int MAX_CLICKS_PER_TICK = 20;
+	/** The current hold was started inside a menu, so it has to be ended by calling the game directly. */
+	private static boolean heldInMenu;
 
 	@Override
 	public String id() {
@@ -50,7 +56,7 @@ public final class AutoClickerFeature implements KhoaFeature {
 	@Override
 	public String description() {
 		return "Automatically clicks Attack or Use (farming, mob grinders). Click the card to turn it on/off; it stays on when you rejoin. "
-			+ "Pauses while a menu is open. Intervals are in milliseconds (real time, not ticks). Hold time 0 = one click per interval.";
+			+ "Pauses while a menu is open (inventory, chat...), except the Esc and KhoaTools menus. Intervals are in milliseconds (real time, not ticks). Hold time 0 = one click per interval.";
 	}
 
 	@Override
@@ -72,7 +78,10 @@ public final class AutoClickerFeature implements KhoaFeature {
 				0, 9, () -> KhoaConfig.getInt(id, "lock_slot", 0), v -> KhoaConfig.put(id, "lock_slot", v)),
 			Setting.bool("cam_lock", "Cam Lock", "When the clicker is turned on, locks the camera at the angle you look at now (Cam Lock feature) and unlocks it when the clicker is turned off. "
 				+ "Look at the farm, turn the clicker on. Works with Camera Watch: the player keeps aiming at the farm while the camera is elsewhere.",
-				() -> KhoaConfig.getBool(id, "cam_lock", false), v -> KhoaConfig.put(id, "cam_lock", v)));
+				() -> KhoaConfig.getBool(id, "cam_lock", false), v -> KhoaConfig.put(id, "cam_lock", v)),
+			Setting.bool("menu_click", "Click in Esc / KhoaTools menu", "Keep clicking while the Esc menu or the KhoaTools menu is open (not in the inventory, chat or other screens). "
+				+ "The Esc menu pauses singleplayer, so there it only works on servers and LAN worlds.",
+				() -> KhoaConfig.getBool(id, "menu_click", true), v -> KhoaConfig.put(id, "menu_click", v)));
 	}
 
 	@Override
@@ -111,7 +120,14 @@ public final class AutoClickerFeature implements KhoaFeature {
 		if (phase == Phase.HOLD) {
 			mc.options.keyAttack.setDown(false);
 			mc.options.keyUse.setDown(false);
+			if (heldInMenu && mc.player != null && mc.gameMode != null) {
+				mc.gameMode.stopDestroyBlock();
+				if (mc.player.isUsingItem()) {
+					mc.gameMode.releaseUsingItem(mc.player);
+				}
+			}
 		}
+		heldInMenu = false;
 		phase = Phase.WAIT;
 	}
 
@@ -123,7 +139,18 @@ public final class AutoClickerFeature implements KhoaFeature {
 		return (base + extra) * 1_000_000L;
 	}
 
-	private static void click(KeyMapping key) {
+	/** One click: a key press the game handles itself, or inside a menu a direct call (the game reads no keys there). */
+	private static void click(Minecraft mc, KeyMapping key, boolean inMenu) {
+		if (inMenu) {
+			MinecraftClickInvoker game = (MinecraftClickInvoker) mc;
+			if (key == mc.options.keyAttack) {
+				game.khoa$setMissTime(0);
+				game.khoa$startAttack();
+			} else {
+				game.khoa$startUseItem();
+			}
+			return;
+		}
 		KeyMappingAccessor acc = (KeyMappingAccessor) key;
 		acc.khoa$setClickCount(acc.khoa$getClickCount() + 1);
 	}
@@ -133,7 +160,10 @@ public final class AutoClickerFeature implements KhoaFeature {
 			return;
 		}
 		LocalPlayer player = mc.player;
-		if (player == null || mc.level == null || mc.gui.screen() != null || suspended) {
+		Screen screen = mc.gui.screen();
+		boolean inMenu = (screen instanceof PauseScreen || screen instanceof KhoaToolsScreen)
+			&& !mc.isPaused() && KhoaConfig.getBool("autoclicker", "menu_click", true);
+		if (player == null || mc.level == null || (screen != null && !inMenu) || suspended) {
 			release(mc);
 			paused = true;
 			return;
@@ -151,10 +181,20 @@ public final class AutoClickerFeature implements KhoaFeature {
 		}
 		KeyMapping key = key(mc);
 		long hold = Math.max(0, KhoaConfig.getInt("autoclicker", "hold_ms", 0)) * 1_000_000L;
+		if (phase == Phase.HOLD && heldInMenu != inMenu) {
+			release(mc); // a menu opened or closed during the hold: start over
+		}
 		if (phase == Phase.HOLD) {
 			key.setDown(true);
+			if (inMenu && key == mc.options.keyAttack) { // keep mining the block
+				((MinecraftClickInvoker) mc).khoa$setMissTime(0);
+				((MinecraftClickInvoker) mc).khoa$continueAttack(true);
+			}
 			if (now - deadline >= 0) {
 				key.setDown(false);
+				if (heldInMenu) {
+					release(mc);
+				}
 				phase = Phase.WAIT;
 				deadline = now + nextInterval(); // the interval starts only now, after the hold
 			}
@@ -164,15 +204,16 @@ public final class AutoClickerFeature implements KhoaFeature {
 			return;
 		}
 		if (hold > 0) {
-			click(key);
+			click(mc, key, inMenu);
 			key.setDown(true);
+			heldInMenu = inMenu;
 			phase = Phase.HOLD;
 			deadline = now + hold;
 			return;
 		}
 		int clicks = 0;
 		while (now - deadline >= 0 && clicks < MAX_CLICKS_PER_TICK) { // catch up: short intervals send several clicks per tick
-			click(key);
+			click(mc, key, inMenu);
 			clicks++;
 			deadline += nextInterval();
 		}

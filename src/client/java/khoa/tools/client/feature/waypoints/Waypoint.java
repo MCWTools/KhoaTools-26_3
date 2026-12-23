@@ -37,6 +37,9 @@ public final class Waypoint {
 	public boolean visible = true;
 	/** Death point (drawn with a skull, always on top of the list). */
 	public boolean death;
+	/** Temporary waypoints are removed when the player approaches. */
+	public boolean temporary;
+	public boolean temporaryArmed;
 	/** Death points only: ticks until the dropped items despawn. Only counts down while you are near. -1 = no timer. */
 	public int ticksLeft = -1;
 
@@ -181,6 +184,12 @@ public final class Waypoint {
 
 	/** Distance from a point to the nearest region (0 inside). */
 	public double distanceTo(double px, double py, double pz) {
+		if (!isArea()) {
+			double dx = Math.max(Math.max(x - px, 0), px - (x + 1));
+			double dy = Math.max(Math.max(y - py, 0), py - (y + 1));
+			double dz = Math.max(Math.max(z - pz, 0), pz - (z + 1));
+			return Math.sqrt(dx * dx + dy * dy + dz * dz);
+		}
 		double best = Double.MAX_VALUE;
 		for (int[] r : regions()) {
 			double dx = Math.max(Math.max(r[0] - px, 0), px - (r[3] + 1));
